@@ -114,7 +114,10 @@ data class SystemReadinessState(
     val mappingConnected: Boolean = false,
     val accessibilityEnabled: Boolean = false,
     val canDrawOverlays: Boolean = false,
+    val hasUsageStatsAccess: Boolean = false,
     val canWriteSettings: Boolean = false,
+    val hasAllFilesPermission: Boolean = false,
+    val cocoonFolderPath: String = "",
     val hasCocoonStorageAccess: Boolean = false,
     val hasSecondaryDisplay: Boolean = true,
     val isIgnoringBatteryOptimizations: Boolean = false,
@@ -142,11 +145,12 @@ fun SettingsScreen(
     onPreviewSoundPack: (String) -> Unit = {},
     onUpdateConfig: ((OverlayConfig) -> OverlayConfig) -> Unit,
     onChangeLanguage: (AppLanguage) -> Unit = {},
-    onAutoSetupAyn: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenOverlayPermission: () -> Unit,
+    onOpenUsageAccessSettings: () -> Unit = {},
     onOpenWriteSettings: () -> Unit,
     onOpenStorageSettings: () -> Unit,
+    onPickCocoonFolder: () -> Unit = {},
     onRequestBatteryOptimization: () -> Unit = {},
     onOpenMediaAccessSettings: () -> Unit = {},
     onPreviewOverlay: () -> Unit,
@@ -177,7 +181,6 @@ fun SettingsScreen(
 
         val activeGrid = remember(
             selectedTab,
-            readiness.pServerAvailable,
             readiness.accessibilityEnabled,
             readiness.hasSecondaryDisplay,
             showTccToggle,
@@ -189,7 +192,6 @@ fun SettingsScreen(
         ) {
             AegisSettingsNav.gridForTab(
                 tab = selectedTab,
-                showAutoSetup = readiness.pServerAvailable,
                 showPairReset = !config.hasDefaultButtonPairs(),
                 globalShortcutsEnabled = config.globalShortcutsEnabled,
                 showA11yBanner = !readiness.accessibilityEnabled,
@@ -215,7 +217,6 @@ fun SettingsScreen(
                 inTopBar = stayInTopBar
                 focusedNodeId = AegisSettingsNav.gridForTab(
                     tab = nextTab,
-                    showAutoSetup = readiness.pServerAvailable,
                     showPairReset = !config.hasDefaultButtonPairs(),
                     globalShortcutsEnabled = config.globalShortcutsEnabled,
                     showA11yBanner = !readiness.accessibilityEnabled,
@@ -254,14 +255,12 @@ fun SettingsScreen(
                 return
             }
             when (nodeId) {
-                AegisSettingsNav.GEN_AUTO_SETUP -> {
-                    onPlaySound(UiSoundEvent.SELECT)
-                    onAutoSetupAyn()
-                }
                 AegisSettingsNav.GEN_PERM_A11Y -> onOpenAccessibilitySettings()
                 AegisSettingsNav.GEN_PERM_OVERLAY -> onOpenOverlayPermission()
+                AegisSettingsNav.GEN_PERM_USAGE -> onOpenUsageAccessSettings()
                 AegisSettingsNav.GEN_PERM_WRITE -> onOpenWriteSettings()
                 AegisSettingsNav.GEN_PERM_FILES -> onOpenStorageSettings()
+                AegisSettingsNav.GEN_COCOON_FOLDER -> onPickCocoonFolder()
                 AegisSettingsNav.GEN_PERM_BATTERY -> onRequestBatteryOptimization()
                 AegisSettingsNav.GEN_PERM_MEDIA -> onOpenMediaAccessSettings()
                 AegisSettingsNav.GEN_DUAL_SCREEN -> {
@@ -302,7 +301,7 @@ fun SettingsScreen(
                 }
                 AegisSettingsNav.SC_ENABLE_A11Y -> {
                     onPlaySound(UiSoundEvent.SELECT)
-                    if (readiness.pServerAvailable) onAutoSetupAyn() else onOpenAccessibilitySettings()
+                    onOpenAccessibilitySettings()
                 }
                 AegisSettingsNav.SC_IGNORED_APPS -> {
                     onPlaySound(UiSoundEvent.OPEN_MODAL)
@@ -693,11 +692,12 @@ fun SettingsScreen(
                             focusedNodeId = currentNodeId,
                             onUpdateConfig = onUpdateConfig,
                             onChangeLanguage = onChangeLanguage,
-                            onAutoSetupAyn = onAutoSetupAyn,
                             onOpenAccessibilitySettings = onOpenAccessibilitySettings,
                             onOpenOverlayPermission = onOpenOverlayPermission,
+                            onOpenUsageAccessSettings = onOpenUsageAccessSettings,
                             onOpenWriteSettings = onOpenWriteSettings,
                             onOpenStorageSettings = onOpenStorageSettings,
+                            onPickCocoonFolder = onPickCocoonFolder,
                             onRequestBatteryOptimization = onRequestBatteryOptimization,
                             onOpenMediaAccessSettings = onOpenMediaAccessSettings,
                             onReplayWalkthrough = onReplayWalkthrough
@@ -715,7 +715,6 @@ fun SettingsScreen(
                             readiness = readiness,
                             focusedNodeId = currentNodeId,
                             onUpdateConfig = onUpdateConfig,
-                            onAutoSetupAyn = onAutoSetupAyn,
                             onOpenAccessibilitySettings = onOpenAccessibilitySettings,
                             onOpenIgnoredApps = {
                                 onPlaySound(UiSoundEvent.OPEN_MODAL)
@@ -809,11 +808,12 @@ private fun GeneralTabContent(
     focusedNodeId: String?,
     onUpdateConfig: ((OverlayConfig) -> OverlayConfig) -> Unit,
     onChangeLanguage: (AppLanguage) -> Unit,
-    onAutoSetupAyn: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenOverlayPermission: () -> Unit,
+    onOpenUsageAccessSettings: () -> Unit,
     onOpenWriteSettings: () -> Unit,
     onOpenStorageSettings: () -> Unit,
+    onPickCocoonFolder: () -> Unit,
     onRequestBatteryOptimization: () -> Unit,
     onOpenMediaAccessSettings: () -> Unit,
     onReplayWalkthrough: () -> Unit
@@ -828,19 +828,14 @@ private fun GeneralTabContent(
                 icon = Icons.Rounded.AutoAwesome,
                 title = stringResource(R.string.settings_gen_integration_title)
             ) {
-                StatusRow(stringResource(R.string.settings_status_pserver), readiness.pServerAvailable)
-                StatusRow(
-                    stringResource(R.string.settings_status_home_hook),
-                    readiness.mappingConnected,
-                    fallbackLabel = if (readiness.mappingServiceInstalled) {
-                        stringResource(R.string.settings_status_home_connecting)
-                    } else {
-                        stringResource(R.string.common_not_detected)
-                    }
-                )
                 StatusRow(stringResource(R.string.settings_status_a11y), readiness.accessibilityEnabled)
                 StatusRow(stringResource(R.string.settings_status_overlay), readiness.canDrawOverlays)
-                StatusRow(stringResource(R.string.settings_status_write_settings), readiness.canWriteSettings)
+                StatusRow(stringResource(R.string.settings_status_usage), readiness.hasUsageStatsAccess)
+                StatusRow(
+                    stringResource(R.string.settings_status_write_settings),
+                    readiness.canWriteSettings,
+                    fallbackLabel = stringResource(R.string.common_optional)
+                )
                 StatusRow(
                     stringResource(R.string.settings_status_battery),
                     readiness.isIgnoringBatteryOptimizations,
@@ -853,9 +848,48 @@ private fun GeneralTabContent(
                 )
                 StatusRow(
                     stringResource(R.string.settings_status_files),
+                    readiness.hasAllFilesPermission,
+                    fallbackLabel = stringResource(R.string.common_optional)
+                )
+                StatusRow(
+                    stringResource(R.string.settings_status_cocoon_folder),
                     readiness.hasCocoonStorageAccess,
                     fallbackLabel = stringResource(R.string.common_optional)
                 )
+                if (readiness.pServerAvailable) {
+                    StatusRow(stringResource(R.string.settings_status_pserver), true)
+                }
+                if (readiness.mappingServiceInstalled) {
+                    StatusRow(
+                        stringResource(R.string.settings_status_home_hook),
+                        readiness.mappingConnected,
+                        fallbackLabel = stringResource(R.string.settings_status_home_connecting)
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.settings_cocoon_required_note),
+                    style = CocoonTheme.typography.caption,
+                    color = palette.textMuted
+                )
+
+                val folderLabel = when {
+                    !readiness.hasAllFilesPermission -> stringResource(R.string.settings_cocoon_folder_need_files, readiness.cocoonFolderPath)
+                    readiness.hasCocoonStorageAccess -> stringResource(R.string.settings_cocoon_folder_connected, readiness.cocoonFolderPath)
+                    else -> stringResource(R.string.settings_cocoon_folder_missing, readiness.cocoonFolderPath)
+                }
+                CocoonPillBadge(
+                    modifier = Modifier.fillMaxWidth(),
+                    backgroundColor = palette.insetFill
+                ) {
+                    Text(
+                        text = folderLabel,
+                        style = CocoonTheme.typography.caption,
+                        color = if (readiness.hasCocoonStorageAccess) palette.accentStart else palette.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
                 if (!readiness.statusFeedback.isNullOrBlank()) {
                     CocoonPillBadge(
@@ -866,27 +900,6 @@ private fun GeneralTabContent(
                             text = readiness.statusFeedback,
                             style = CocoonTheme.typography.caption,
                             color = palette.accentStart
-                        )
-                    }
-                }
-
-                if (readiness.pServerAvailable) {
-                    val autoFocused = focusedNodeId == AegisSettingsNav.GEN_AUTO_SETUP
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                width = if (autoFocused) 2.dp else 0.dp,
-                                color = if (autoFocused) Color.White else Color.Transparent,
-                                shape = RoundedCornerShape(18.dp)
-                            )
-                    ) {
-                        CocoonActionCard(
-                            icon = Icons.Rounded.AutoAwesome,
-                            label = stringResource(R.string.settings_btn_auto_setup),
-                            isPrimary = true,
-                            onClick = onAutoSetupAyn,
-                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -903,8 +916,15 @@ private fun GeneralTabContent(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        SmallSettingsButton(stringResource(R.string.settings_btn_usage), onOpenUsageAccessSettings, focusedNodeId == AegisSettingsNav.GEN_PERM_USAGE, Modifier.weight(1f))
                         SmallSettingsButton(stringResource(R.string.settings_btn_write), onOpenWriteSettings, focusedNodeId == AegisSettingsNav.GEN_PERM_WRITE, Modifier.weight(1f))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         SmallSettingsButton(stringResource(R.string.settings_btn_files), onOpenStorageSettings, focusedNodeId == AegisSettingsNav.GEN_PERM_FILES, Modifier.weight(1f))
+                        SmallSettingsButton(stringResource(R.string.settings_btn_cocoon_folder), onPickCocoonFolder, focusedNodeId == AegisSettingsNav.GEN_COCOON_FOLDER, Modifier.weight(1f))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1172,7 +1192,6 @@ private fun ShortcutsTabContent(
     readiness: SystemReadinessState,
     focusedNodeId: String?,
     onUpdateConfig: ((OverlayConfig) -> OverlayConfig) -> Unit,
-    onAutoSetupAyn: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenIgnoredApps: () -> Unit,
     onEditShortcut: (GlobalShortcutBinding) -> Unit
@@ -1217,12 +1236,9 @@ private fun ShortcutsTabContent(
                         modifier = Modifier.weight(1f)
                     )
                     SmallSettingsButton(
-                        label = stringResource(if (readiness.pServerAvailable) R.string.common_enable else R.string.common_open),
+                        label = stringResource(R.string.common_open),
                         isFocused = focusedNodeId == AegisSettingsNav.SC_ENABLE_A11Y,
-                        onClick = {
-                            if (readiness.pServerAvailable) onAutoSetupAyn()
-                            else onOpenAccessibilitySettings()
-                        }
+                        onClick = onOpenAccessibilitySettings
                     )
                 }
             }
@@ -2075,7 +2091,7 @@ private fun ShortcutEditorDialog(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 680.dp)
-                .heightIn(max = 470.dp)
+                .heightIn(max = 490.dp)
                 .focusRequester(focusRequester)
                 .focusable()
                 .onPreviewKeyEvent { keyEvent ->
@@ -2150,8 +2166,8 @@ private fun ShortcutEditorDialog(
                     elevation = 20.dp,
                     backgroundBrush = palette.panelBrush
                 )
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -2196,7 +2212,7 @@ private fun ShortcutEditorDialog(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     text = stringResource(R.string.dialog_sc_modifier),
@@ -2296,7 +2312,7 @@ private fun KeyChoiceChip(
     val shape = RoundedCornerShape(11.dp)
     Box(
         modifier = modifier
-            .height(35.dp)
+            .height(30.dp)
             .clip(shape)
             .background(
                 if (selected) palette.accentBrush
@@ -2320,7 +2336,7 @@ private fun KeyChoiceChip(
             text = label,
             fontFamily = PoppinsFamily,
             fontWeight = if (selected || isFocused) FontWeight.Bold else FontWeight.SemiBold,
-            fontSize = 11.5.sp,
+            fontSize = 11.sp,
             color = if (selected) palette.onAccent else palette.textPrimary,
             maxLines = 1,
             softWrap = false

@@ -128,7 +128,8 @@ data class OverlayConfig(
     val preferredMusicPackage: String = MusicPlayerDiscovery.AUTO_PACKAGE,
     val globalShortcutsEnabled: Boolean = true,
     val globalShortcuts: List<GlobalShortcutBinding> = GlobalShortcutsCodec.defaults(),
-    val ignoredShortcutPackages: Set<String> = emptySet()
+    val ignoredShortcutPackages: Set<String> = emptySet(),
+    val cocoonFolderPath: String = ""
 ) {
     fun toggleIgnoredShortcutPackage(pkg: String): OverlayConfig {
         val clean = pkg.trim()
@@ -260,7 +261,8 @@ class OverlayPreferences(context: Context) {
             ?.map { it.trim() }
             ?.filter { it.isNotEmpty() }
             ?.toSet()
-            .orEmpty()
+            .orEmpty(),
+        cocoonFolderPath = prefs.getString(KEY_COCOON_FOLDER_PATH, null)?.trim().orEmpty()
     ).normalizeButtonPairs()
 
     fun update(transform: (OverlayConfig) -> OverlayConfig) {
@@ -294,6 +296,7 @@ class OverlayPreferences(context: Context) {
                 KEY_IGNORED_SHORTCUT_PACKAGES,
                 next.ignoredShortcutPackages.map { it.trim() }.filter { it.isNotEmpty() }.sorted().joinToString(",")
             )
+            .putString(KEY_COCOON_FOLDER_PATH, next.cocoonFolderPath.trim())
             .apply()
         _config.value = next
     }
@@ -330,5 +333,6 @@ class OverlayPreferences(context: Context) {
         private const val KEY_GLOBAL_SHORTCUTS_ENABLED = "global_shortcuts_enabled"
         private const val KEY_GLOBAL_SHORTCUTS = "global_shortcuts_bindings"
         private const val KEY_IGNORED_SHORTCUT_PACKAGES = "ignored_shortcut_packages"
+        private const val KEY_COCOON_FOLDER_PATH = "cocoon_folder_path"
     }
 }

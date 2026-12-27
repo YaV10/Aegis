@@ -1,14 +1,9 @@
 package com.thor.silkoverlay.system
 
 import android.annotation.SuppressLint
-import android.content.ComponentName
-import android.content.Context
 import android.os.IBinder
 import android.os.Parcel
-import android.provider.Settings
 import android.util.Log
-import com.thor.silkoverlay.service.AegisNotificationListenerService
-import com.thor.silkoverlay.service.SilkAccessibilityService
 import java.nio.charset.StandardCharsets
 
 /**
@@ -76,68 +71,5 @@ object AynPServerClient {
             data.recycle()
             reply.recycle()
         }
-    }
-
-    /**
-     * Grants all required permissions for Silk Overlay on AYN Thor and appends
-     * [SilkAccessibilityService] to enabled_accessibility_services without clobbering others.
-     */
-    fun ensurePermissionsGranted(context: Context): Boolean {
-        if (!isAvailable()) return false
-        val pkg = context.packageName
-        if (!isValidPackageName(pkg)) return false
-        val qPkg = shellQuote(pkg)
-
-        val commands = listOf(
-            "appops set $qPkg SYSTEM_ALERT_WINDOW allow",
-            "appops set --uid $qPkg SYSTEM_ALERT_WINDOW allow",
-            "appops set $qPkg WRITE_SETTINGS allow",
-            "appops set --uid $qPkg WRITE_SETTINGS allow",
-            "appops set $qPkg GET_USAGE_STATS allow",
-            "appops set $qPkg MANAGE_EXTERNAL_STORAGE allow",
-            "appops set --uid $qPkg MANAGE_EXTERNAL_STORAGE allow",
-            "pm grant $qPkg android.permission.WRITE_SECURE_SETTINGS",
-            "pm grant $qPkg android.permission.PACKAGE_USAGE_STATS",
-            "pm grant $qPkg android.permission.POST_NOTIFICATIONS",
-            "cmd notification allow_listener $pkg/${AegisNotificationListenerService::class.java.name}",
-            "dumpsys deviceidle whitelist +$pkg"
-        )
-        commands.forEach { exec(it, wait = true) }
-
-        enableAccessibilityServiceSafely(context)
-        return true
-    }
-
-    private fun enableAccessibilityServiceSafely(context: Context) {
-        val target = ComponentName(context, SilkAccessibilityService::class.java).flattenToString()
-        val existing = try {
-            Settings.Secure.getString(
-                context.contentResolver,
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-            ).orEmpty()
-        } catch (_: Throwable) {
-            exec("settings get secure enabled_accessibility_services", wait = true)
-                .getOrDefault("")
-                .takeUnless { it == "null" }
-                .orEmpty()
-        }
-
-        val entries = existing
-            .split(':')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
-            .toMutableList()
-
-        val shortTarget = ComponentName(context, SilkAccessibilityService::class.java).flattenToShortString()
-        val alreadyEnabled = entries.any {
-            it.equals(target, ignoreCase = true) || it.equals(shortTarget, ignoreCase = true)
-        }
-        if (!alreadyEnabled) {
-            entries.add(target)
-        }
-
-        val merged = entries.joinToString(":")
-        exec("settings put secure enabled_accessibility_services ${shellQuote(merged)}", wait = true)
-        exec("settings put secure accessibility_enabled 1", wait = true)
     }
 }

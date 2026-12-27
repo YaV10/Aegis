@@ -47,6 +47,7 @@ class SilkOverlayApp : Application() {
         super.onCreate()
         preferences = OverlayPreferences(this)
         playtimeTracker = GameSessionAndPlaytimeTracker(this)
+        playtimeTracker.mediaResolver.setCocoonRoot(preferences.config.value.cocoonFolderPath)
         recentRepo = RecentGamesAndAppsRepository(this, preferences, playtimeTracker)
         dynamicAccentManager = DynamicScreenAccentManager(this)
         soundEngine = CocoonSoundEngine(this)
@@ -70,6 +71,7 @@ class SilkOverlayApp : Application() {
 
         preferences.config
             .onEach { cfg ->
+                playtimeTracker.mediaResolver.setCocoonRoot(cfg.cocoonFolderPath)
                 soundEngine.configure(cfg.uiSoundsEnabled, cfg.soundPackId)
                 musicController.configurePreferredPackage(cfg.preferredMusicPackage)
                 overlayManager.applyConfigLive(cfg)

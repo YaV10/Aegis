@@ -459,9 +459,12 @@ class RecentGamesAndAppsRepository(
             val usedGb = usedBytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
             val usedFraction = (usedBytes.toFloat() / mi.totalMem.toFloat()).coerceIn(0f, 1f)
             val freePct = (100 - (usedFraction * 100f).toInt()).coerceIn(0, 100)
+            val isFr = AegisLocaleManager.isFrench(appContext)
+            val fmtLocale = if (isFr) Locale.FRANCE else Locale.US
+            val unit = if (isFr) "Go" else "GB"
             RamStatusInfo(
-                usedGbText = String.format(Locale.FRANCE, "%.1f", usedGb),
-                totalGbText = String.format(Locale.FRANCE, "%.1f Go", totalGb),
+                usedGbText = String.format(fmtLocale, "%.1f", usedGb),
+                totalGbText = String.format(fmtLocale, "%.1f %s", totalGb, unit),
                 usedFraction = usedFraction,
                 freePercent = freePct
             )
@@ -714,17 +717,21 @@ class RecentGamesAndAppsRepository(
         private const val MAX_DEFAULT_PINNED = 8
 
         private val DEFAULT_PINNED_PRIORITY = listOf(
+            "com.android.chrome",
+            "org.mozilla.firefox",
             "com.brave.browser",
             "com.discord",
+            "com.google.android.youtube",
             "org.smarttube.stable",
+            "com.spotify.music",
+            "com.limelight",
+            "com.valvesoftware.steamlink",
+            "psplay.grill.com",
             "org.fossify.filemanager",
             "ru.zdevs.zarchiver",
-            "psplay.grill.com",
-            "app.gamenative",
-            "com.dualmusic.thor",
+            "com.android.vending",
             "com.netflix.mediaclient",
             "com.disney.disneyplus",
-            "com.stormpanda.betterdualscreenassistant",
             "com.android.gallery3d",
             "com.android.settings"
         )

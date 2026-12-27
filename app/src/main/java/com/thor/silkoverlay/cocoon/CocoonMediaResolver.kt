@@ -13,21 +13,43 @@ import java.util.Locale
 
 /**
  * Resolves Cocoon downloaded media (hero, logo, icon, dock_icon, screenshots) directly
- * from /sdcard/Cocoon/downloaded_media/ (requires MANAGE_EXTERNAL_STORAGE because of .nomedia).
+ * from the configured Cocoon folder (`downloaded_media/`, requires MANAGE_EXTERNAL_STORAGE because of .nomedia).
  */
 class CocoonMediaResolver(
-    private val cocoonRoot: File = File(Environment.getExternalStorageDirectory(), "Cocoon")
+    initialRoot: File = defaultCocoonRoot()
 ) {
-    private val mediaRoot = File(cocoonRoot, "downloaded_media")
+    @Volatile
+    private var cocoonRoot: File = initialRoot
     private val validExtensions = setOf("png", "webp", "jpg", "jpeg")
 
     private var cachedIndex: Map<String, Map<String, List<File>>> = emptyMap()
     private var lastIndexTimeMs: Long = 0L
     private var lastRootModified: Long = -1L
 
+    private fun mediaRoot(): File = File(cocoonRoot, "downloaded_media")
+
+    @Synchronized
+    fun setCocoonRoot(path: String?) {
+        val next = if (!path.isNullOrBlank()) File(path.trim()) else defaultCocoonRoot()
+        if (next.path != cocoonRoot.path) {
+            cocoonRoot = next
+            cachedIndex = emptyMap()
+            lastIndexTimeMs = 0L
+            lastRootModified = -1L
+        }
+    }
+
     fun hasReadableCocoonFolder(): Boolean {
         return try {
             cocoonRoot.exists() && cocoonRoot.isDirectory && cocoonRoot.canRead()
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    fun hasValidCocoonContent(): Boolean {
+        return try {
+            hasReadableCocoonFolder() && (mediaRoot().isDirectory || getLaunchDebugLogFile().isFile)
         } catch (_: Throwable) {
             false
         }
@@ -141,18 +163,19 @@ class CocoonMediaResolver(
 
     @Synchronized
     private fun getOrBuildIndex(): Map<String, Map<String, List<File>>> {
-        if (!mediaRoot.exists() || !mediaRoot.canRead()) {
+        val currentMediaRoot = mediaRoot()
+        if (!currentMediaRoot.exists() || !currentMediaRoot.canRead()) {
             cachedIndex = emptyMap()
             return cachedIndex
         }
         val now = SystemClock.uptimeMillis()
-        val modified = mediaRoot.lastModified()
+        val modified = currentMediaRoot.lastModified()
         if (cachedIndex.isNotEmpty() && now - lastIndexTimeMs < INDEX_TTL_MS && modified == lastRootModified) {
             return cachedIndex
         }
 
         val built = mutableMapOf<String, MutableMap<String, MutableList<File>>>()
-        val platformDirs = mediaRoot.listFiles { f -> f.isDirectory } ?: emptyArray()
+        val platformDirs = currentMediaRoot.listFiles { f -> f.isDirectory } ?: emptyArray()
         for (pDir in platformDirs) {
             val platformKey = pDir.name.lowercase(Locale.ROOT)
             val subMap = mutableMapOf<String, MutableList<File>>()
@@ -275,6 +298,28 @@ class CocoonMediaResolver(
     companion object {
         private const val INDEX_TTL_MS = 30_000L
         private val REGION_TAG_REGEX = Regex("""(\([^)]*\)|\[[^\]]*])""")
+        private val SAFE_VOLUME_REGEX = Regex("""^[A-Za-z0-9._-]+$""")
+
+        fun defaultCocoonRoot(): File = File(Environment.getExternalStorageDirectory(), "Cocoon")
+
+        fun resolveTreeUriToPath(
+            treeDocId: String?,
+            primaryExternalDir: String = "/storage/emulated/0"
+        ): String? {
+            val clean = treeDocId?.trim().orEmpty()
+            val colonIdx = clean.indexOf(':')
+            if (colonIdx <= 0) return null
+            val volume = clean.substring(0, colonIdx)
+            val rel = clean.substring(colonIdx + 1).trim('/')
+            return if (volume.equals("primary", ignoreCase = true)) {
+                val base = primaryExternalDir.trimEnd('/')
+                if (rel.isEmpty()) base else "$base/$rel"
+            } else if (SAFE_VOLUME_REGEX.matches(volume)) {
+                if (rel.isEmpty()) "/storage/$volume" else "/storage/$volume/$rel"
+            } else {
+                null
+            }
+        }
 
         fun isStorageAccessGranted(): Boolean {
             return try {

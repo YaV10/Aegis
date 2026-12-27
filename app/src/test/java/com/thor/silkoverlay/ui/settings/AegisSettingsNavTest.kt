@@ -18,15 +18,17 @@ class AegisSettingsNavTest {
     @Test
     fun generalGrid_crossesBetweenLeftAndRightPanesAndReturnsToTopBar() {
         val grid = AegisSettingsNav.generalGrid(
-            showAutoSetup = true,
             hasSecondaryDisplay = true,
             musicPlayerIds = listOf("dev.lelonio.square")
         )
-        val topLeft = grid.posOf(AegisSettingsNav.GEN_AUTO_SETUP)
+        val topLeft = grid.posOf(AegisSettingsNav.GEN_PERM_A11Y)
         val up = grid.move(topLeft, 0, -1)
         assertTrue(up.focusTopBar)
 
-        val rightJump = grid.move(topLeft, 1, 0)
+        val rightOverlay = grid.move(topLeft, 1, 0)
+        assertEquals(AegisSettingsNav.GEN_PERM_OVERLAY, grid.nodeIdAt(rightOverlay.pos))
+
+        val rightJump = grid.move(rightOverlay.pos, 1, 0)
         assertEquals(1, rightJump.pos.pane)
         assertEquals("${AegisSettingsNav.GEN_LANG_PREFIX}system", grid.nodeIdAt(rightJump.pos))
 
@@ -45,9 +47,12 @@ class AegisSettingsNavTest {
 
         val backLeft = grid.move(rightJump.pos, -1, 0)
         assertEquals(0, backLeft.pos.pane)
-        assertEquals(AegisSettingsNav.GEN_AUTO_SETUP, grid.nodeIdAt(backLeft.pos))
+        assertEquals(AegisSettingsNav.GEN_PERM_OVERLAY, grid.nodeIdAt(backLeft.pos))
 
-        assertTrue(AegisSettingsNav.GEN_PERM_MEDIA in grid.allNodeIds())
+        val allIds = grid.allNodeIds()
+        assertTrue(AegisSettingsNav.GEN_PERM_USAGE in allIds)
+        assertTrue(AegisSettingsNav.GEN_COCOON_FOLDER in allIds)
+        assertTrue(AegisSettingsNav.GEN_PERM_MEDIA in allIds)
     }
 
     @Test
@@ -60,7 +65,7 @@ class AegisSettingsNavTest {
 
     @Test
     fun singleScreenGrids_omitDualScreenAndTccNodesButKeepBatteryAndIgnoredApps() {
-        val gen = AegisSettingsNav.generalGrid(showAutoSetup = false, hasSecondaryDisplay = false)
+        val gen = AegisSettingsNav.generalGrid(hasSecondaryDisplay = false)
         val genIds = gen.allNodeIds()
         assertFalse(AegisSettingsNav.GEN_DUAL_SCREEN in genIds)
         assertTrue(AegisSettingsNav.GEN_PERM_BATTERY in genIds)
@@ -86,7 +91,7 @@ class AegisSettingsNavTest {
 
     @Test
     fun dualScreenGrids_includeAllDualScreenNodes() {
-        val gen = AegisSettingsNav.generalGrid(showAutoSetup = true, hasSecondaryDisplay = true)
+        val gen = AegisSettingsNav.generalGrid(hasSecondaryDisplay = true)
         assertTrue(AegisSettingsNav.GEN_DUAL_SCREEN in gen.allNodeIds())
 
         val sc = AegisSettingsNav.shortcutsGrid(

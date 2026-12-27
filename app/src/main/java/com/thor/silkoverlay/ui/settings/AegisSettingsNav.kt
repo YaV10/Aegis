@@ -102,11 +102,12 @@ object AegisSettingsNav {
     const val TOP_BAR_TESTER = 4
 
     // General tab node IDs
-    const val GEN_AUTO_SETUP = "gen_auto_setup"
     const val GEN_PERM_A11Y = "gen_perm_a11y"
     const val GEN_PERM_OVERLAY = "gen_perm_overlay"
+    const val GEN_PERM_USAGE = "gen_perm_usage"
     const val GEN_PERM_WRITE = "gen_perm_write"
     const val GEN_PERM_FILES = "gen_perm_files"
+    const val GEN_COCOON_FOLDER = "gen_cocoon_folder"
     const val GEN_PERM_BATTERY = "gen_perm_battery"
     const val GEN_PERM_MEDIA = "gen_perm_media"
     const val GEN_DUAL_SCREEN = "gen_dual_screen"
@@ -143,16 +144,15 @@ object AegisSettingsNav {
     const val APP_SFX_TEST = "app_sfx_test"
 
     fun generalGrid(
-        showAutoSetup: Boolean,
         hasSecondaryDisplay: Boolean = true,
         musicPlayerIds: List<String> = emptyList()
     ): SettingsPaneGrid {
-        val left = buildList {
-            if (showAutoSetup) add(listOf(GEN_AUTO_SETUP))
-            add(listOf(GEN_PERM_A11Y, GEN_PERM_OVERLAY))
-            add(listOf(GEN_PERM_WRITE, GEN_PERM_FILES))
-            add(listOf(GEN_PERM_BATTERY, GEN_PERM_MEDIA))
-        }
+        val left = listOf(
+            listOf(GEN_PERM_A11Y, GEN_PERM_OVERLAY),
+            listOf(GEN_PERM_USAGE, GEN_PERM_WRITE),
+            listOf(GEN_PERM_FILES, GEN_COCOON_FOLDER),
+            listOf(GEN_PERM_BATTERY, GEN_PERM_MEDIA)
+        )
         val right = buildList {
             add(listOf("${GEN_LANG_PREFIX}system", "${GEN_LANG_PREFIX}en", "${GEN_LANG_PREFIX}fr"))
             if (musicPlayerIds.isNotEmpty()) {
@@ -239,7 +239,6 @@ object AegisSettingsNav {
 
     fun gridForTab(
         tab: AegisSettingsTab,
-        showAutoSetup: Boolean,
         showPairReset: Boolean,
         globalShortcutsEnabled: Boolean,
         showA11yBanner: Boolean,
@@ -249,7 +248,7 @@ object AegisSettingsNav {
         showTccToggle: Boolean = true,
         musicPlayerIds: List<String> = emptyList()
     ): SettingsPaneGrid = when (tab) {
-        AegisSettingsTab.GENERAL -> generalGrid(showAutoSetup, hasSecondaryDisplay, musicPlayerIds)
+        AegisSettingsTab.GENERAL -> generalGrid(hasSecondaryDisplay, musicPlayerIds)
         AegisSettingsTab.CONTROLS -> controlsGrid(showPairReset, showTccToggle)
         AegisSettingsTab.SHORTCUTS -> shortcutsGrid(globalShortcutsEnabled, showA11yBanner, showShortcutsReset, hasSecondaryDisplay)
         AegisSettingsTab.APPEARANCE -> appearanceGrid(soundPackIds)

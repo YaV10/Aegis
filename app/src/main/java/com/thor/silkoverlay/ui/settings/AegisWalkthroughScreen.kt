@@ -76,12 +76,14 @@ fun AegisWalkthroughScreen(
     dynamicAccent: DynamicAccentColors?,
     readiness: SystemReadinessState,
     onUpdateConfig: ((OverlayConfig) -> OverlayConfig) -> Unit,
-    onAutoSetupAyn: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenOverlayPermission: () -> Unit,
+    onOpenUsageAccessSettings: () -> Unit = {},
     onOpenWriteSettings: () -> Unit,
     onOpenStorageSettings: () -> Unit,
+    onPickCocoonFolder: () -> Unit = {},
     onRequestBatteryOptimization: () -> Unit = {},
+    onOpenMediaAccessSettings: () -> Unit = {},
     onPreviewOverlay: () -> Unit,
     onRegisterKeyHandler: (((KeyEvent) -> Boolean)?) -> Unit = {},
     onPlaySound: (UiSoundEvent) -> Unit = {},
@@ -95,16 +97,18 @@ fun AegisWalkthroughScreen(
         CocoonAccentPalette.entries.filterNot { it.isDynamic }
     }
 
-    val navGrid = remember(step, readiness.pServerAvailable, readiness.hasSecondaryDisplay) {
+    val navGrid = remember(step, readiness.hasSecondaryDisplay) {
         when (step) {
             1 -> SettingsPaneGrid(
                 listOf(
-                    buildList {
-                        add(listOf("wt_skip"))
-                        if (readiness.pServerAvailable) add(listOf("wt_auto_setup"))
-                        add(listOf("wt_perm_a11y", "wt_perm_overlay", "wt_perm_write", "wt_perm_files", "wt_perm_battery"))
-                        add(listOf("wt_prev", "wt_next"))
-                    }
+                    listOf(
+                        listOf("wt_skip"),
+                        listOf("wt_perm_a11y", "wt_perm_overlay"),
+                        listOf("wt_perm_usage", "wt_perm_write"),
+                        listOf("wt_perm_files", "wt_cocoon_folder"),
+                        listOf("wt_perm_battery", "wt_perm_media"),
+                        listOf("wt_prev", "wt_next")
+                    )
                 )
             )
             3 -> SettingsPaneGrid(
@@ -148,15 +152,14 @@ fun AegisWalkthroughScreen(
                 onPlaySound(UiSoundEvent.SELECT)
                 if (step < totalSteps - 1) step += 1 else onFinish()
             }
-            "wt_auto_setup" -> {
-                onPlaySound(UiSoundEvent.SELECT)
-                onAutoSetupAyn()
-            }
             "wt_perm_a11y" -> onOpenAccessibilitySettings()
             "wt_perm_overlay" -> onOpenOverlayPermission()
+            "wt_perm_usage" -> onOpenUsageAccessSettings()
             "wt_perm_write" -> onOpenWriteSettings()
             "wt_perm_files" -> onOpenStorageSettings()
+            "wt_cocoon_folder" -> onPickCocoonFolder()
             "wt_perm_battery" -> onRequestBatteryOptimization()
+            "wt_perm_media" -> onOpenMediaAccessSettings()
             "wt_preview" -> {
                 onPlaySound(UiSoundEvent.OPEN_OVERLAY)
                 onPreviewOverlay()
@@ -392,12 +395,14 @@ fun AegisWalkthroughScreen(
                             1 -> WalkthroughPermissionsStep(
                                 readiness = readiness,
                                 focusedId = focusedId,
-                                onAutoSetupAyn = onAutoSetupAyn,
                                 onOpenAccessibilitySettings = onOpenAccessibilitySettings,
                                 onOpenOverlayPermission = onOpenOverlayPermission,
+                                onOpenUsageAccessSettings = onOpenUsageAccessSettings,
                                 onOpenWriteSettings = onOpenWriteSettings,
                                 onOpenStorageSettings = onOpenStorageSettings,
-                                onRequestBatteryOptimization = onRequestBatteryOptimization
+                                onPickCocoonFolder = onPickCocoonFolder,
+                                onRequestBatteryOptimization = onRequestBatteryOptimization,
+                                onOpenMediaAccessSettings = onOpenMediaAccessSettings
                             )
                             2 -> WalkthroughShortcutsStep()
                             else -> WalkthroughStyleStep(
@@ -615,72 +620,65 @@ private fun WalkthroughFeatureCard(
 private fun WalkthroughPermissionsStep(
     readiness: SystemReadinessState,
     focusedId: String,
-    onAutoSetupAyn: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenOverlayPermission: () -> Unit,
+    onOpenUsageAccessSettings: () -> Unit,
     onOpenWriteSettings: () -> Unit,
     onOpenStorageSettings: () -> Unit,
-    onRequestBatteryOptimization: () -> Unit
+    onPickCocoonFolder: () -> Unit,
+    onRequestBatteryOptimization: () -> Unit,
+    onOpenMediaAccessSettings: () -> Unit
 ) {
     val palette = CocoonTheme.palette
     Row(
         modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = stringResource(R.string.wt_perms_title),
                 fontFamily = PoppinsFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 19.sp,
+                fontSize = 18.sp,
                 color = palette.textPrimary
             )
             Text(
-                text = stringResource(R.string.wt_perms_sub),
-                style = CocoonTheme.typography.body,
+                text = stringResource(R.string.wt_perms_manual_sub),
+                style = CocoonTheme.typography.caption,
                 color = palette.textMuted
             )
-            if (readiness.pServerAvailable) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(
-                            width = if (focusedId == "wt_auto_setup") 2.dp else 0.dp,
-                            color = if (focusedId == "wt_auto_setup") Color.White else Color.Transparent,
-                            shape = RoundedCornerShape(18.dp)
-                        )
-                ) {
-                    CocoonActionCard(
-                        icon = Icons.Rounded.AutoAwesome,
-                        label = stringResource(R.string.settings_btn_auto_setup),
-                        isPrimary = true,
-                        onClick = onAutoSetupAyn,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
             if (!readiness.statusFeedback.isNullOrBlank()) {
                 CocoonPillBadge(backgroundColor = palette.insetFill) {
                     Text(
                         text = readiness.statusFeedback,
                         style = CocoonTheme.typography.caption,
-                        color = palette.accentStart
+                        color = palette.accentStart,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                WalkthroughMiniBtn(stringResource(R.string.settings_btn_a11y), focusedId == "wt_perm_a11y", onOpenAccessibilitySettings, Modifier.weight(1f))
-                WalkthroughMiniBtn(stringResource(R.string.settings_btn_overlay), focusedId == "wt_perm_overlay", onOpenOverlayPermission, Modifier.weight(1f))
-                WalkthroughMiniBtn(stringResource(R.string.settings_btn_write), focusedId == "wt_perm_write", onOpenWriteSettings, Modifier.weight(1f))
-                WalkthroughMiniBtn(stringResource(R.string.settings_btn_files), focusedId == "wt_perm_files", onOpenStorageSettings, Modifier.weight(1f))
-                WalkthroughMiniBtn(stringResource(R.string.wt_perm_battery_btn), focusedId == "wt_perm_battery", onRequestBatteryOptimization, Modifier.weight(1f))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WalkthroughMiniBtn(stringResource(R.string.settings_btn_a11y), focusedId == "wt_perm_a11y", onOpenAccessibilitySettings, Modifier.weight(1f))
+                    WalkthroughMiniBtn(stringResource(R.string.settings_btn_overlay), focusedId == "wt_perm_overlay", onOpenOverlayPermission, Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WalkthroughMiniBtn(stringResource(R.string.settings_btn_usage), focusedId == "wt_perm_usage", onOpenUsageAccessSettings, Modifier.weight(1f))
+                    WalkthroughMiniBtn(stringResource(R.string.settings_btn_write), focusedId == "wt_perm_write", onOpenWriteSettings, Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WalkthroughMiniBtn(stringResource(R.string.settings_btn_files), focusedId == "wt_perm_files", onOpenStorageSettings, Modifier.weight(1f))
+                    WalkthroughMiniBtn(stringResource(R.string.settings_btn_cocoon_folder), focusedId == "wt_cocoon_folder", onPickCocoonFolder, Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WalkthroughMiniBtn(stringResource(R.string.wt_perm_battery_btn), focusedId == "wt_perm_battery", onRequestBatteryOptimization, Modifier.weight(1f))
+                    WalkthroughMiniBtn(stringResource(R.string.settings_btn_media), focusedId == "wt_perm_media", onOpenMediaAccessSettings, Modifier.weight(1f))
+                }
             }
         }
 
@@ -690,16 +688,36 @@ private fun WalkthroughPermissionsStep(
                 .clip(RoundedCornerShape(18.dp))
                 .background(palette.insetFill)
                 .border(1.dp, palette.divider, RoundedCornerShape(18.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            WalkthroughStatusLine(stringResource(R.string.wt_status_pserver), readiness.pServerAvailable)
-            WalkthroughStatusLine(stringResource(R.string.settings_status_home_hook), readiness.mappingConnected)
             WalkthroughStatusLine(stringResource(R.string.settings_status_a11y), readiness.accessibilityEnabled)
             WalkthroughStatusLine(stringResource(R.string.wt_status_overlay), readiness.canDrawOverlays)
-            WalkthroughStatusLine(stringResource(R.string.wt_status_brightness), readiness.canWriteSettings)
+            WalkthroughStatusLine(stringResource(R.string.wt_status_usage), readiness.hasUsageStatsAccess)
+            WalkthroughStatusLine(stringResource(R.string.wt_status_brightness), readiness.canWriteSettings, optional = true)
+            WalkthroughStatusLine(stringResource(R.string.settings_status_files), readiness.hasAllFilesPermission, optional = true)
+            WalkthroughStatusLine(stringResource(R.string.wt_status_cocoon_folder), readiness.hasCocoonStorageAccess, optional = true)
             WalkthroughStatusLine(stringResource(R.string.wt_status_battery), readiness.isIgnoringBatteryOptimizations, optional = true)
-            WalkthroughStatusLine(stringResource(R.string.settings_status_files), readiness.hasCocoonStorageAccess, optional = true)
+            WalkthroughStatusLine(stringResource(R.string.wt_status_media), readiness.hasMediaSessionAccess, optional = true)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = stringResource(R.string.wt_cocoon_note),
+                fontFamily = PoppinsFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
+                color = palette.accentStart
+            )
+            if (readiness.cocoonFolderPath.isNotBlank()) {
+                Text(
+                    text = readiness.cocoonFolderPath,
+                    fontFamily = PoppinsFamily,
+                    fontSize = 9.sp,
+                    color = palette.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

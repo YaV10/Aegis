@@ -1,5 +1,6 @@
 package com.thor.silkoverlay
 
+import android.app.AppOpsManager
 import android.content.Context
 import android.os.Build
 import android.content.ComponentName
@@ -7,7 +8,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
+import android.os.Process
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -16,6 +20,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +33,6 @@ import com.thor.silkoverlay.music.MusicPlayerDiscovery
 import com.thor.silkoverlay.service.SilkAccessibilityService
 import com.thor.silkoverlay.service.SilkMonitorService
 import com.thor.silkoverlay.system.AynMappingHomeClient
-import com.thor.silkoverlay.system.AynPServerClient
 import com.thor.silkoverlay.system.AegisLocaleManager
 import com.thor.silkoverlay.system.AppLanguage
 import com.thor.silkoverlay.system.CocoonSoundEngine
@@ -61,6 +65,36 @@ class MainActivity : ComponentActivity() {
     private val stickRepeater = StickNavigationRepeater()
     private var lastDpadRepeatTimeMs = 0L
 
+    private val pickCocoonFolderLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: Throwable) {
+        }
+        val docId = try {
+            DocumentsContract.getTreeDocumentId(uri)
+        } catch (_: Throwable) {
+            null
+        }
+        val resolved = CocoonMediaResolver.resolveTreeUriToPath(
+            treeDocId = docId,
+            primaryExternalDir = Environment.getExternalStorageDirectory().absolutePath
+        )
+        if (resolved != null) {
+            app.preferences.update { it.copy(cocoonFolderPath = resolved) }
+            app.playtimeTracker.mediaResolver.setCocoonRoot(resolved)
+            soundPacks = CocoonSoundEngine.discoverSoundPacks(this, resolved)
+            refreshReadiness(getString(R.string.settings_cocoon_folder_updated, resolved))
+        } else {
+            refreshReadiness(getString(R.string.settings_cocoon_folder_invalid_uri))
+        }
+    }
+
     override fun attachBaseContext(newBase: Context) {
         val lang = AegisLocaleManager.readSavedLanguage(newBase)
         super.attachBaseContext(AegisLocaleManager.wrapContext(newBase, lang))
@@ -71,7 +105,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         SilkMonitorService.start(this)
         refreshReadiness()
-        soundPacks = CocoonSoundEngine.discoverSoundPacks(this)
+        soundPacks = CocoonSoundEngine.discoverSoundPacks(this, app.preferences.config.value.cocoonFolderPath)
         musicPlayers = MusicPlayerDiscovery.discover(this)
         loadInstalledAppsAsync()
 
@@ -88,12 +122,14 @@ class MainActivity : ComponentActivity() {
                     dynamicAccent = dynamicAccent,
                     readiness = readiness,
                     onUpdateConfig = { transform -> app.preferences.update(transform) },
-                    onAutoSetupAyn = { runAynAutoSetup() },
                     onOpenAccessibilitySettings = { openAccessibilitySettings() },
                     onOpenOverlayPermission = { openOverlayPermission() },
+                    onOpenUsageAccessSettings = { openUsageAccessSettings() },
                     onOpenWriteSettings = { openWriteSettings() },
                     onOpenStorageSettings = { openStoragePermission() },
+                    onPickCocoonFolder = { openCocoonFolderPicker() },
                     onRequestBatteryOptimization = { requestBatteryOptimizationExemption() },
+                    onOpenMediaAccessSettings = { openNotificationListenerSettings() },
                     onPreviewOverlay = { triggerPreview() },
                     onRegisterKeyHandler = { handler -> activeControllerKeyHandler = handler },
                     onPlaySound = { ev -> app.soundEngine.play(ev) },
@@ -121,16 +157,17 @@ class MainActivity : ComponentActivity() {
                     onChangeLanguage = { nextLang ->
                         app.preferences.update { it.copy(appLanguage = nextLang) }
                         AegisLocaleManager.applyAppLanguage(this@MainActivity, nextLang)
-                        soundPacks = CocoonSoundEngine.discoverSoundPacks(this@MainActivity)
+                        soundPacks = CocoonSoundEngine.discoverSoundPacks(this@MainActivity, app.preferences.config.value.cocoonFolderPath)
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                             recreate()
                         }
                     },
-                    onAutoSetupAyn = { runAynAutoSetup() },
                     onOpenAccessibilitySettings = { openAccessibilitySettings() },
                     onOpenOverlayPermission = { openOverlayPermission() },
+                    onOpenUsageAccessSettings = { openUsageAccessSettings() },
                     onOpenWriteSettings = { openWriteSettings() },
                     onOpenStorageSettings = { openStoragePermission() },
+                    onPickCocoonFolder = { openCocoonFolderPicker() },
                     onRequestBatteryOptimization = { requestBatteryOptimizationExemption() },
                     onOpenMediaAccessSettings = { openNotificationListenerSettings() },
                     onPreviewOverlay = { triggerPreview() },
@@ -202,7 +239,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshReadiness()
-        soundPacks = CocoonSoundEngine.discoverSoundPacks(this)
+        soundPacks = CocoonSoundEngine.discoverSoundPacks(this, app.preferences.config.value.cocoonFolderPath)
         musicPlayers = MusicPlayerDiscovery.discover(this)
         if (installedApps.isEmpty()) loadInstalledAppsAsync()
     }
@@ -238,15 +275,20 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshReadiness(feedback: String? = readiness.statusFeedback) {
         val caps = DeviceCapabilitiesDetector.detect(this)
+        val hasAllFiles = CocoonMediaResolver.isStorageAccessGranted()
+        val cocoonRootPath = app.playtimeTracker.mediaResolver.getCocoonRoot().absolutePath
         readiness = SystemReadinessState(
             pServerAvailable = caps.hasPServer,
             mappingServiceInstalled = caps.hasMappingService,
             mappingConnected = app.homeCoordinator.isMappingConnected,
             accessibilityEnabled = isAccessibilityServiceEnabled(),
             canDrawOverlays = Settings.canDrawOverlays(this),
+            hasUsageStatsAccess = hasUsageStatsPermission(),
             canWriteSettings = Settings.System.canWrite(this),
-            hasCocoonStorageAccess = CocoonMediaResolver.isStorageAccessGranted() &&
-                app.playtimeTracker.mediaResolver.hasReadableCocoonFolder(),
+            hasAllFilesPermission = hasAllFiles,
+            cocoonFolderPath = cocoonRootPath,
+            hasCocoonStorageAccess = hasAllFiles &&
+                app.playtimeTracker.mediaResolver.hasValidCocoonContent(),
             hasSecondaryDisplay = caps.hasSecondaryDisplay,
             isIgnoringBatteryOptimizations = caps.isIgnoringBatteryOptimizations,
             hasMediaSessionAccess = caps.hasMediaSessionAccess,
@@ -278,17 +320,44 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun runAynAutoSetup() {
-        lifecycleScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                AynPServerClient.ensurePermissionsGranted(this@MainActivity)
-            }
-            delay(300L)
-            SilkMonitorService.start(this@MainActivity)
-            refreshReadiness(
-                if (ok) getString(R.string.setup_success)
-                else getString(R.string.setup_unavailable)
+    private fun hasUsageStatsPermission(): Boolean {
+        return try {
+            val appOps = getSystemService(AppOpsManager::class.java) ?: return false
+            val mode = appOps.unsafeCheckOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                packageName
             )
+            mode == AppOpsManager.MODE_ALLOWED
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun openUsageAccessSettings() {
+        try {
+            val intent = Intent(
+                Settings.ACTION_USAGE_ACCESS_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun openCocoonFolderPicker() {
+        try {
+            pickCocoonFolderLauncher.launch(null)
+        } catch (_: Throwable) {
+            Toast.makeText(
+                this,
+                getString(R.string.settings_cocoon_folder_invalid_uri),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 

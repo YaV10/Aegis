@@ -481,4 +481,21 @@
     <string name="music_library_default">Bibliothèque musicale</string>
     <string name="music_queue_title_for">File d\'attente %s</string>
     <string name="music_pick_track_hint">Sélectionnez une playlist ou un titre</string>
+
+    <!-- v1.0.2 Transparent Manual Permissions & Custom Cocoon Folder -->
+    <string name="settings_status_usage">Accès d\'utilisation (jeu actif &amp; temps)</string>
+    <string name="settings_btn_usage">Utilisation</string>
+    <string name="settings_status_cocoon_folder">Dossier Cocoon (médias &amp; ROMs récentes)</string>
+    <string name="settings_btn_cocoon_folder">Dossier Cocoon</string>
+    <string name="settings_cocoon_required_note">Cocoon est requis pour afficher les bannières, logos et ROMs récentes. Sélectionnez votre dossier Cocoon (interne ou carte SD).</string>
+    <string name="settings_cocoon_folder_connected">Connecté : %s</string>
+    <string name="settings_cocoon_folder_missing">Introuvable (%s) — choisissez votre dossier Cocoon</string>
+    <string name="settings_cocoon_folder_need_files">Accordez d\'abord l\'accès aux fichiers pour lire %s</string>
+    <string name="settings_cocoon_folder_updated">Dossier Cocoon défini : %s</string>
+    <string name="settings_cocoon_folder_invalid_uri">Chemin de dossier non reconnu — choisissez un dossier sur le stockage interne ou la carte SD.</string>
+    <string name="wt_perms_manual_sub">Activez chaque permission une par une via les réglages Android — Aegis n\'accorde jamais de permissions dans votre dos.</string>
+    <string name="wt_status_usage">Accès d\'utilisation</string>
+    <string name="wt_status_media">Accès média universel</string>
+    <string name="wt_status_cocoon_folder">Dossier Cocoon (médias ROMs)</string>
+    <string name="wt_cocoon_note">Cocoon est requis pour les jaquettes et la détection des ROMs. Tout le reste fonctionne seul.</string>
 </resources>

@@ -481,4 +481,21 @@
     <string name="music_library_default">Music Library</string>
     <string name="music_queue_title_for">%s Queue</string>
     <string name="music_pick_track_hint">Pick a playlist or track below</string>
+
+    <!-- v1.0.2 Transparent Manual Permissions & Custom Cocoon Folder -->
+    <string name="settings_status_usage">Usage access (active game &amp; playtime)</string>
+    <string name="settings_btn_usage">Usage Access</string>
+    <string name="settings_status_cocoon_folder">Cocoon folder (ROM banners &amp; recents)</string>
+    <string name="settings_btn_cocoon_folder">Cocoon Folder</string>
+    <string name="settings_cocoon_required_note">Cocoon is required to display ROM banners, logos, and recent emulated games. Pick your Cocoon folder (internal storage or SD card).</string>
+    <string name="settings_cocoon_folder_connected">Connected: %s</string>
+    <string name="settings_cocoon_folder_missing">Not found (%s) — select your Cocoon folder</string>
+    <string name="settings_cocoon_folder_need_files">Grant All Files access first to read %s</string>
+    <string name="settings_cocoon_folder_updated">Cocoon folder set to %s</string>
+    <string name="settings_cocoon_folder_invalid_uri">Could not resolve that folder path — pick a folder on internal storage or SD card.</string>
+    <string name="wt_perms_manual_sub">Enable each permission below one by one via Android settings — Aegis never grants permissions behind your back.</string>
+    <string name="wt_status_usage">Usage access</string>
+    <string name="wt_status_media">Universal media access</string>
+    <string name="wt_status_cocoon_folder">Cocoon folder (for ROM media)</string>
+    <string name="wt_cocoon_note">Cocoon is required for ROM artwork &amp; recent ROM detection. Everything else works standalone.</string>
 </resources>

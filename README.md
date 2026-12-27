@@ -41,7 +41,7 @@ A console-style quick overlay and dual-thumb controller shortcut utility for And
 
 ---
 
-## Device & Frontend Compatibility (v1.0.0)
+## Device & Frontend Compatibility (v1.0.2)
 
 | Capability | AYN (Thor / Odin 2*) & Retroid* | Other Android 12+ Devices |
 | :--- | :---: | :---: |
@@ -52,17 +52,19 @@ A console-style quick overlay and dual-thumb controller shortcut utility for And
 
 *\*Exact firmware capabilities vary by model.*
 
-- **Frontends in v1.0.0:** Rich game artwork, launch logs, and playtime tracking currently support **Cocoon** out of the box, with a clean generic Android fallback (app icon, title, live session timer, and recent Android apps) when Cocoon is not installed. Support for additional frontends (**ES-DE**, **RetroArch**, **Daijishō**, **iiSU**, etc.) is planned based on community feedback.
+- **Cocoon requirement for ROM media:** **Cocoon** is **required** to display ROM game artwork (banners/logos), parse emulator launch logs, and populate recent emulated games. You can select your own Cocoon folder (internal storage or microSD card) directly inside **Aegis → Setup / General → Cocoon Folder**. Everything else (the overlay itself, controller shortcuts, task manager, universal music dock, themes, synthesized UI sounds, and native Android games) works standalone without Cocoon. Support for additional frontends (**ES-DE**, **RetroArch**, **Daijishō**, **iiSU**, etc.) is planned based on community feedback.
 
 ---
 
 ## Installation
 
-1. Download `Aegis-v1.0.0-release.apk` from the **Releases** page (compatible with **Obtainium**).
+1. Download `Aegis-v1.0.2-release.apk` from the **Releases** page (compatible with **Obtainium**).
 2. Install the APK on your Android 12+ handheld (`minSdk 31`, `targetSdk 34`).
-3. Launch **Aegis** and follow the 4-step setup guide:
-   - On supported AYN devices, tap **1-Click Setup** to grant all permissions, enable the Accessibility Service, exempt battery optimization, and enable universal media access automatically.
-   - On other devices, enable **Accessibility**, **Overlay**, **Modify system settings**, and optionally **Battery exemption**, **Media Access**, and **All files access**.
+3. Launch **Aegis** and follow the 4-step setup guide to grant each permission **manually one by one** through official Android settings (Aegis never grants permissions behind your back):
+   - **Required for core overlay:** Accessibility, Display over other apps (Overlay), Usage access (active game & playtime).
+   - **Optional:** Modify system settings (brightness sliders), All files access + **Cocoon Folder** (required if you want ROM banners/logos & emulated recents), Battery exemption, and Media Access (universal music dock).
+
+> **Note on `PServerBinder` (AYN / Retroid):** Aegis never uses vendor services to silently grant permissions. On supported firmwares, `PServerBinder` is used strictly for hardware/window actions that Android blocks for normal apps (display focus switching, screen swapping, true `force-stop`, and hardware brightness fallback).
 
 > **Note on the Media Access permission:** Aegis registers a minimal passive `NotificationListenerService` solely so Android's `MediaSessionManager.getActiveSessions()` exposes the currently playing track and artwork. Aegis does **not** read, log, or store any notifications.
 
@@ -92,7 +94,7 @@ A console-style quick overlay and dual-thumb controller shortcut utility for And
    ```bash
    ./gradlew assembleRelease
    ```
-   The signed, R8-shrunk APK is written to `app/build/outputs/apk/release/Aegis-v1.0.0-release.apk`.
+   The signed, R8-shrunk APK is written to `app/build/outputs/apk/release/Aegis-v1.0.2-release.apk`.
 
 ---
 

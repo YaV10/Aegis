@@ -421,7 +421,7 @@ class CocoonSoundEngine(context: Context) {
             return if (clean.isEmpty() || clean == LEGACY_DEFAULT_PACK_ID) DEFAULT_PACK_ID else clean
         }
 
-        fun discoverSoundPacks(context: Context? = null): List<CocoonSoundPack> {
+        fun discoverSoundPacks(context: Context? = null, cocoonFolderPath: String? = null): List<CocoonSoundPack> {
             val defaultName = if (context != null) {
                 AegisLocaleManager.localizedResourcesContext(context).getString(R.string.common_default_pack)
             } else {
@@ -435,9 +435,14 @@ class CocoonSoundEngine(context: Context) {
                 )
             )
             val extRoot = Environment.getExternalStorageDirectory()
+            val cocoonSoundsDir = if (!cocoonFolderPath.isNullOrBlank()) {
+                File(cocoonFolderPath.trim(), "assets/sounds")
+            } else {
+                File(extRoot, "Cocoon/assets/sounds")
+            }
             val candidateRoots = listOf(
                 File(extRoot, "Aegis/sounds"),
-                File(extRoot, "Cocoon/assets/sounds")
+                cocoonSoundsDir
             )
 
             val discoveredById = LinkedHashMap<String, CocoonSoundPack>()
