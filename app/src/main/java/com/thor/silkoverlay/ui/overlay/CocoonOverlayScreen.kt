@@ -122,7 +122,7 @@ enum class OverlayAction {
 data class OverlayUiState(
     val config: OverlayConfig = OverlayConfig(),
     val dynamicAccent: DynamicAccentColors? = null,
-    val activeApp: ActiveAppInfo = ActiveAppInfo("android", "Accueil", null, true),
+    val activeApp: ActiveAppInfo = ActiveAppInfo("android", "", null, true),
     val gameMeta: GameOverlayMetadata? = null,
     val heroBitmap: ImageBitmap? = null,
     val logoBitmap: ImageBitmap? = null,
@@ -637,7 +637,7 @@ internal fun OverlayTopHeader(
                 }
                 Icon(
                     imageVector = batteryIcon,
-                    contentDescription = "Batterie",
+                    contentDescription = stringResource(R.string.ov_battery),
                     tint = if (isCharging) palette.accentEnd else palette.textPrimary,
                     modifier = Modifier.size(16.dp)
                 )
@@ -687,11 +687,11 @@ private fun CocoonHeroGameCard(
     val displayIcon = state.cocoonIconBitmap ?: fallbackAppIcon
 
     val titleText = meta?.title
-        ?: if (state.activeApp.isLauncher) "Menu rapide Aegis" else state.activeApp.label
+        ?: if (state.activeApp.isLauncher) stringResource(R.string.ov_quick_menu_title) else state.activeApp.label
     val subtitleText = meta?.subtitle
-        ?: if (state.activeApp.isLauncher) "Écran d'accueil" else state.activeApp.packageName
+        ?: if (state.activeApp.isLauncher) stringResource(R.string.ov_home_screen) else state.activeApp.packageName
     val platformBadge = meta?.platformBadge
-        ?: if (state.activeApp.isLauncher) "Accueil" else "Android"
+        ?: if (state.activeApp.isLauncher) stringResource(R.string.ov_home_badge) else "Android"
     val isLiveGame = meta?.isLiveGame ?: !state.activeApp.isLauncher
     val isLastPlayedPreview = meta?.isLastPlayedPreview ?: false
 
@@ -790,7 +790,7 @@ private fun CocoonHeroGameCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (isLiveGame) "PARTIE EN COURS" else "DERNIER JEU LANCÉ",
+                                text = if (isLiveGame) stringResource(R.string.ov_badge_now_playing) else stringResource(R.string.ov_badge_last_played),
                                 fontFamily = PoppinsFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.5.sp,
@@ -902,7 +902,7 @@ private fun CocoonHeroGameCard(
                 if (isLiveGame) {
                     HeroPlaytimePill(
                         icon = Icons.Rounded.Timer,
-                        label = "Session",
+                        label = stringResource(R.string.ov_session_time),
                         value = DurationFormatter.formatSession(meta?.currentSessionMs ?: 0L),
                         accentTint = palette.accentStart,
                         onDarkHero = hasHero
@@ -911,7 +911,7 @@ private fun CocoonHeroGameCard(
                 if (meta != null && (isLiveGame || isLastPlayedPreview)) {
                     HeroPlaytimePill(
                         icon = Icons.Rounded.History,
-                        label = "Total",
+                        label = stringResource(R.string.ov_total_time),
                         value = DurationFormatter.formatTotal(meta.totalPlaytimeMs),
                         accentTint = palette.accentEnd,
                         onDarkHero = hasHero
@@ -1340,13 +1340,13 @@ internal fun DockHomeQuitHoldTile(
         ) {
             Icon(
                 imageVector = if (showQuitVisual) Icons.Rounded.PowerSettingsNew else Icons.Rounded.Home,
-                contentDescription = if (showQuitVisual) "Quitter" else "Accueil",
+                contentDescription = if (showQuitVisual) stringResource(R.string.ov_quit) else stringResource(R.string.ov_home_badge),
                 tint = fg,
                 modifier = Modifier.size(22.dp)
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = if (showQuitVisual) "Quitter…" else "Accueil",
+                text = if (showQuitVisual) stringResource(R.string.ov_quitting_ellipsis) else stringResource(R.string.ov_home_badge),
                 fontFamily = PoppinsFamily,
                 fontWeight = if (isFocused || isHolding) FontWeight.Bold else FontWeight.SemiBold,
                 fontSize = 9.5.sp,
@@ -1356,7 +1356,7 @@ internal fun DockHomeQuitHoldTile(
             )
             if (canQuit && !showQuitVisual) {
                 Text(
-                    text = "Maint. Quitter",
+                    text = stringResource(R.string.ov_hold_quit_short),
                     fontFamily = PoppinsFamily,
                     fontWeight = FontWeight.Medium,
                     fontSize = 6.8.sp,
@@ -1539,38 +1539,38 @@ internal fun OverlayFooterLegend(
     ) {
         when (tab) {
             OverlayTab.NOW_PLAYING -> {
-                ControllerPromptItem(vol, "Vol.")
-                ControllerPromptItem(bright, "Lum.")
-                ControllerPromptItem("Y", if (canQuitApp) "Accueil / Quitter" else "Accueil")
-                ControllerPromptItem("L3", "Écrans")
-                ControllerPromptItem("R3", "Multitâche")
-                ControllerPromptItem("X", "Réglages")
-                ControllerPromptItem(tabs, "Onglets")
-                ControllerPromptItem(cancel, "Fermer")
+                ControllerPromptItem(vol, stringResource(R.string.ov_prompt_vol))
+                ControllerPromptItem(bright, stringResource(R.string.ov_prompt_bright))
+                ControllerPromptItem("Y", if (canQuitApp) stringResource(R.string.ov_action_home_quit) else stringResource(R.string.ov_home_badge))
+                ControllerPromptItem("L3", stringResource(R.string.ov_prompt_screens))
+                ControllerPromptItem("R3", stringResource(R.string.ov_prompt_recents))
+                ControllerPromptItem("X", stringResource(R.string.ov_prompt_settings))
+                ControllerPromptItem(tabs, stringResource(R.string.ov_prompt_tabs))
+                ControllerPromptItem(cancel, stringResource(R.string.ov_prompt_close))
             }
             OverlayTab.MUSIC -> {
-                ControllerPromptItem("▲▼◀▶", "Naviguer")
-                ControllerPromptItem(confirm, "Valider / Lire")
-                ControllerPromptItem("X", "Lecture/Pause")
-                ControllerPromptItem("Y", "Square")
-                ControllerPromptItem(tabs, "Onglets")
-                ControllerPromptItem(cancel, "Retour / Fermer")
+                ControllerPromptItem("▲▼◀▶", stringResource(R.string.ov_prompt_navigate))
+                ControllerPromptItem(confirm, stringResource(R.string.ov_prompt_select_play))
+                ControllerPromptItem("X", stringResource(R.string.ov_prompt_play_pause))
+                ControllerPromptItem("Y", stringResource(R.string.ov_tab_music))
+                ControllerPromptItem(tabs, stringResource(R.string.ov_prompt_tabs))
+                ControllerPromptItem(cancel, stringResource(R.string.ov_prompt_back_close))
             }
             OverlayTab.QUICK_LAUNCH -> {
-                ControllerPromptItem("▲▼◀▶", "Naviguer")
-                ControllerPromptItem(confirm, "Haut")
-                ControllerPromptItem("Y", "Bas")
-                ControllerPromptItem("X", "Gérer apps")
-                ControllerPromptItem(tabs, "Onglets")
-                ControllerPromptItem(cancel, "Fermer")
+                ControllerPromptItem("▲▼◀▶", stringResource(R.string.ov_prompt_navigate))
+                ControllerPromptItem(confirm, stringResource(R.string.ov_top_short))
+                ControllerPromptItem("Y", stringResource(R.string.ov_bottom_short))
+                ControllerPromptItem("X", stringResource(R.string.ov_prompt_manage_apps))
+                ControllerPromptItem(tabs, stringResource(R.string.ov_prompt_tabs))
+                ControllerPromptItem(cancel, stringResource(R.string.ov_prompt_close))
             }
             OverlayTab.TASK_MANAGER -> {
-                ControllerPromptItem("▲▼◀▶", "Naviguer")
-                ControllerPromptItem(confirm, "Basculer")
-                ControllerPromptItem("Y", "Autre écran ⇅")
-                ControllerPromptItem("X", "Fermer tâche")
-                ControllerPromptItem("R3", "Multitâche")
-                ControllerPromptItem(tabs, "Onglets")
+                ControllerPromptItem("▲▼◀▶", stringResource(R.string.ov_prompt_navigate))
+                ControllerPromptItem(confirm, stringResource(R.string.ov_prompt_switch))
+                ControllerPromptItem("Y", stringResource(R.string.ov_prompt_other_screen))
+                ControllerPromptItem("X", stringResource(R.string.ov_prompt_close_task))
+                ControllerPromptItem("R3", stringResource(R.string.ov_prompt_recents))
+                ControllerPromptItem(tabs, stringResource(R.string.ov_prompt_tabs))
             }
         }
     }

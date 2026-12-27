@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Layers
@@ -75,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.annotation.StringRes
 import com.thor.silkoverlay.R
 import com.thor.silkoverlay.music.DiscoveredMusicPlayer
@@ -1951,12 +1953,18 @@ private fun GlobalShortcutRowCard(
                 },
                 shape = shape
             )
-            .clickable(onClick = onEdit)
-            .padding(start = 12.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+            .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onEdit)
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Text(
                 text = stringResource(binding.action.labelRes(hasDualScreen)),
                 fontFamily = PoppinsFamily,
@@ -1966,27 +1974,47 @@ private fun GlobalShortcutRowCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (binding.enabled) palette.pillIdleBg else Color.Transparent)
-                    .border(
-                        1.dp,
-                        if (binding.enabled) palette.accentStart.copy(alpha = 0.55f) else palette.divider.copy(alpha = 0.5f),
-                        RoundedCornerShape(8.dp)
-                    )
-                    .padding(horizontal = 7.dp, vertical = 2.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = binding.comboLabel(),
-                    fontFamily = PoppinsFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                    color = if (binding.enabled) palette.accentStart else palette.textMuted,
-                    maxLines = 1
-                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (binding.enabled) palette.pillIdleBg else Color.Transparent)
+                        .border(
+                            1.dp,
+                            if (binding.enabled) palette.accentStart.copy(alpha = 0.65f) else palette.divider.copy(alpha = 0.5f),
+                            RoundedCornerShape(8.dp)
+                        )
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = binding.comboLabel(),
+                        fontFamily = PoppinsFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        color = if (binding.enabled) palette.accentStart else palette.textMuted,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = stringResource(R.string.settings_sc_edit_btn),
+                        tint = if (binding.enabled) palette.accentStart.copy(alpha = 0.85f) else palette.textMuted,
+                        modifier = Modifier.size(11.dp)
+                    )
+                }
             }
         }
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(30.dp)
+                .background(palette.divider.copy(alpha = 0.65f))
+        )
         Switch(
             checked = binding.enabled,
             onCheckedChange = onToggle,
@@ -2036,13 +2064,18 @@ private fun ShortcutEditorDialog(
 
     val confirmKey = if (swapConfirmCancel) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
     val cancelKey = if (swapConfirmCancel) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B
+    val confirmGlyph = if (swapConfirmCancel) "B" else "A"
+    val cancelGlyph = if (swapConfirmCancel) "A" else "B"
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 580.dp)
-                .heightIn(max = 420.dp)
-                .fillMaxWidth()
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 680.dp)
+                .heightIn(max = 470.dp)
                 .focusRequester(focusRequester)
                 .focusable()
                 .onPreviewKeyEvent { keyEvent ->
@@ -2085,14 +2118,14 @@ private fun ShortcutEditorDialog(
                                         onPlaySound(UiSoundEvent.SELECT)
                                     }
                                 }
-                                in 2..5 -> {
-                                    val idx = (dRow - 2) * 5 + dCol
+                                in 2..6 -> {
+                                    val idx = (dRow - 2) * 4 + dCol
                                     ShortcutTrigger.entries.getOrNull(idx)?.let {
                                         trigger = it
                                         onPlaySound(UiSoundEvent.SELECT)
                                     }
                                 }
-                                6 -> {
+                                7 -> {
                                     if (dCol == 0) {
                                         onPlaySound(UiSoundEvent.BACK)
                                         onDismiss()
@@ -2117,7 +2150,7 @@ private fun ShortcutEditorDialog(
                     elevation = 20.dp,
                     backgroundBrush = palette.panelBrush
                 )
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
@@ -2175,7 +2208,7 @@ private fun ShortcutEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ShortcutModifier.entries.forEachIndexed { idx, mod ->
-                        SelectableChip(
+                        KeyChoiceChip(
                             label = mod.label,
                             selected = modifier == mod,
                             isFocused = dRow == 1 && dCol == idx,
@@ -2190,13 +2223,13 @@ private fun ShortcutEditorDialog(
                     style = CocoonTheme.typography.caption,
                     color = palette.textMuted
                 )
-                ShortcutTrigger.entries.chunked(5).forEachIndexed { rIdx, rowItems ->
+                ShortcutTrigger.entries.chunked(4).forEachIndexed { rIdx, rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         rowItems.forEachIndexed { cIdx, trig ->
-                            SelectableChip(
+                            KeyChoiceChip(
                                 label = trig.label,
                                 selected = trigger == trig,
                                 isFocused = dRow == 2 + rIdx && dCol == cIdx,
@@ -2204,7 +2237,7 @@ private fun ShortcutEditorDialog(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        repeat(5 - rowItems.size) {
+                        repeat(4 - rowItems.size) {
                             Spacer(modifier = Modifier.weight(1f))
                         }
                     }
@@ -2227,19 +2260,71 @@ private fun ShortcutEditorDialog(
             ) {
                 SmallSettingsButton(
                     label = stringResource(R.string.common_cancel),
-                    isFocused = dRow == 6 && dCol == 0,
+                    isFocused = dRow == 7 && dCol == 0,
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f)
                 )
                 SelectableChip(
                     label = stringResource(R.string.common_save),
                     selected = true,
-                    isFocused = dRow == 6 && dCol == 1,
+                    isFocused = dRow == 7 && dCol == 1,
                     onClick = { onSave(initial.copy(enabled = enabled, modifier = modifier, trigger = trigger)) },
                     modifier = Modifier.weight(1f)
                 )
             }
+            Text(
+                text = stringResource(R.string.settings_sc_dialog_hint, confirmGlyph, cancelGlyph),
+                fontFamily = PoppinsFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 10.sp,
+                color = palette.textMuted,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
         }
+    }
+}
+
+@Composable
+private fun KeyChoiceChip(
+    label: String,
+    selected: Boolean,
+    isFocused: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = CocoonTheme.palette
+    val shape = RoundedCornerShape(11.dp)
+    Box(
+        modifier = modifier
+            .height(35.dp)
+            .clip(shape)
+            .background(
+                if (selected) palette.accentBrush
+                else Brush.verticalGradient(listOf(palette.pillIdleBg, palette.insetFill))
+            )
+            .border(
+                width = if (isFocused) 2.5.dp else 1.dp,
+                color = when {
+                    isFocused && selected -> Color.White
+                    isFocused -> palette.accentStart
+                    selected -> palette.accentStart
+                    else -> palette.divider
+                },
+                shape = shape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontFamily = PoppinsFamily,
+            fontWeight = if (selected || isFocused) FontWeight.Bold else FontWeight.SemiBold,
+            fontSize = 11.5.sp,
+            color = if (selected) palette.onAccent else palette.textPrimary,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
@@ -2280,12 +2365,15 @@ private fun IgnoredAppsDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 560.dp)
+                .fillMaxWidth(0.90f)
+                .widthIn(max = 600.dp)
                 .heightIn(max = 420.dp)
-                .fillMaxWidth()
                 .focusRequester(focusRequester)
                 .focusable()
                 .onPreviewKeyEvent { keyEvent ->

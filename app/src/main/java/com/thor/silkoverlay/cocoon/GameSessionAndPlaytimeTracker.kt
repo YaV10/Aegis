@@ -5,7 +5,9 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import com.thor.silkoverlay.R
 import com.thor.silkoverlay.privileged.SilkPrivilegedClient
+import com.thor.silkoverlay.system.AegisLocaleManager
 import com.thor.silkoverlay.system.ActiveAppInfo
 import com.thor.silkoverlay.system.ForegroundAppTracker
 import org.json.JSONObject
@@ -188,10 +190,11 @@ class GameSessionAndPlaytimeTracker(
                 val unknownKey = "shortcut_pending:${activeApp.packageName.lowercase(Locale.ROOT)}"
                 ensureSessionSynced(activeApp.packageName, unknownKey, nowWall)
                 val sessionMs = getCurrentSessionDurationMs(unknownKey)
+                val resCtx = AegisLocaleManager.localizedResourcesContext(appContext)
                 return GameOverlayMetadata(
                     gameKey = unknownKey,
                     title = activeApp.label,
-                    subtitle = if (allowPrivilegedIpc) "Jeu non identifié" else "Détection en cours…",
+                    subtitle = if (allowPrivilegedIpc) resCtx.getString(R.string.ov_game_unidentified) else resCtx.getString(R.string.ov_detecting_game),
                     platformBadge = CocoonShortcutParser.resolvePlatformBadge(activeApp.packageName, null, null),
                     isLiveGame = true,
                     isLastPlayedPreview = false,
@@ -332,11 +335,12 @@ class GameSessionAndPlaytimeTracker(
             )
         }
 
+        val resCtx = AegisLocaleManager.localizedResourcesContext(appContext)
         return GameOverlayMetadata(
             gameKey = "launcher:${activeApp.packageName}",
-            title = "Menu rapide Cocoon",
-            subtitle = "Aucune partie active",
-            platformBadge = "Accueil",
+            title = resCtx.getString(R.string.ov_quick_menu_title),
+            subtitle = resCtx.getString(R.string.ov_no_active_game),
+            platformBadge = resCtx.getString(R.string.ov_home_badge),
             isLiveGame = false,
             isLastPlayedPreview = false,
             media = CocoonMediaPaths(),

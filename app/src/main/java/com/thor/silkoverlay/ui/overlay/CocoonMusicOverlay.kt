@@ -194,7 +194,7 @@ fun ActiveMusicMiniPanel(
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = if (music.isPlaying) "LECTURE" else "PAUSE",
+                            text = if (music.isPlaying) stringResource(R.string.music_status_playing) else stringResource(R.string.music_status_paused),
                             fontFamily = PoppinsFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 8.5.sp,
@@ -229,7 +229,7 @@ fun ActiveMusicMiniPanel(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = music.title.ifBlank { "Musique" },
+                            text = music.title.ifBlank { stringResource(R.string.ov_tab_music) },
                             fontFamily = PoppinsFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp,
@@ -268,7 +268,7 @@ fun ActiveMusicMiniPanel(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = music.title.ifBlank { "Musique" },
+                            text = music.title.ifBlank { stringResource(R.string.ov_tab_music) },
                             fontFamily = PoppinsFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
@@ -347,7 +347,7 @@ fun ActiveMusicMiniPanel(
                 ) {
                     MiniTransportCircle(
                         icon = Icons.Rounded.SkipPrevious,
-                        contentDescription = "Précédent",
+                        contentDescription = stringResource(R.string.music_prev_cd),
                         sizeDp = if (isCompactSingleScreen) 28 else 32,
                         iconDp = if (isCompactSingleScreen) 16 else 18,
                         isPrimary = false,
@@ -357,7 +357,7 @@ fun ActiveMusicMiniPanel(
                     Spacer(modifier = Modifier.width(if (isCompactSingleScreen) 10.dp else 12.dp))
                     MiniTransportCircle(
                         icon = if (music.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (music.isPlaying) "Pause" else "Lecture",
+                        contentDescription = if (music.isPlaying) stringResource(R.string.music_pause_cd) else stringResource(R.string.music_play_cd),
                         sizeDp = if (isCompactSingleScreen) 34 else 38,
                         iconDp = if (isCompactSingleScreen) 20 else 22,
                         isPrimary = true,
@@ -367,7 +367,7 @@ fun ActiveMusicMiniPanel(
                     Spacer(modifier = Modifier.width(if (isCompactSingleScreen) 10.dp else 12.dp))
                     MiniTransportCircle(
                         icon = Icons.Rounded.SkipNext,
-                        contentDescription = "Suivant",
+                        contentDescription = stringResource(R.string.music_next_cd),
                         sizeDp = if (isCompactSingleScreen) 28 else 32,
                         iconDp = if (isCompactSingleScreen) 16 else 18,
                         isPrimary = false,
@@ -482,12 +482,12 @@ fun ShowcaseMusicNowPlayingCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val statusText = when {
-                        music.isBuffering -> "CHARGEMENT…"
-                        music.isPlaying -> "EN LECTURE"
-                        music.hasActiveTrack -> "EN PAUSE"
-                        music.connectionState == MusicConnectionState.NOT_INSTALLED -> "SQUARE ABSENT"
-                        music.connectionState == MusicConnectionState.CONNECTING -> "CONNEXION…"
-                        else -> "SQUARE PRÊT"
+                        music.isBuffering -> stringResource(R.string.music_status_loading)
+                        music.isPlaying -> stringResource(R.string.music_status_now_playing)
+                        music.hasActiveTrack -> stringResource(R.string.music_status_in_pause)
+                        music.connectionState == MusicConnectionState.NOT_INSTALLED -> stringResource(R.string.music_status_absent)
+                        music.connectionState == MusicConnectionState.CONNECTING -> stringResource(R.string.music_status_connecting)
+                        else -> stringResource(R.string.music_status_ready)
                     }
                     ShowcaseMusicPill(
                         text = statusText,
@@ -517,15 +517,15 @@ fun ShowcaseMusicNowPlayingCard(
                     val title = when {
                         music.hasActiveTrack -> music.title
                         focusedBrowseItem != null -> focusedBrowseItem.title
-                        music.connectionState == MusicConnectionState.NOT_INSTALLED -> "Square n'est pas installé"
-                        else -> "Aucune musique en cours"
+                        music.connectionState == MusicConnectionState.NOT_INSTALLED -> stringResource(R.string.music_not_installed_title)
+                        else -> stringResource(R.string.music_no_track)
                     }
                     val subtitle = when {
-                        music.hasActiveTrack -> music.artist.ifBlank { "Square" }
+                        music.hasActiveTrack -> music.artist.ifBlank { music.sourceLabel }
                         focusedBrowseItem != null -> focusedBrowseItem.subtitle
                         music.connectionState == MusicConnectionState.NOT_INSTALLED ->
-                            "Installez Square pour lire votre bibliothèque Spotify et hors-ligne"
-                        else -> "Choisissez une playlist ou un titre ci-dessous"
+                            stringResource(R.string.music_not_installed_sub)
+                        else -> stringResource(R.string.music_pick_track_hint)
                     }
                     Text(
                         text = title,
@@ -630,7 +630,7 @@ fun ShowcaseMusicNowPlayingCard(
                         }
                         if (music.repeatMode != MusicRepeatMode.OFF) {
                             ShowcaseMusicPill(
-                                text = if (music.repeatMode == MusicRepeatMode.ONE) "Répéter 1" else "Répéter tout",
+                                text = if (music.repeatMode == MusicRepeatMode.ONE) stringResource(R.string.music_repeat_one) else stringResource(R.string.music_repeat_all),
                                 textColor = palette.accentEnd,
                                 onDarkArt = hasArt
                             )
@@ -712,7 +712,7 @@ fun MusicTabContent(
         ) {
             TransportButton(
                 icon = Icons.Rounded.Shuffle,
-                contentDescription = "Aléatoire",
+                contentDescription = stringResource(R.string.music_shuffle_cd),
                 isActive = music.shuffleEnabled,
                 isFocused = focusTransport && state.musicTransportIndex == MusicTabNav.TRANSPORT_SHUFFLE,
                 isPrimary = false,
@@ -721,7 +721,7 @@ fun MusicTabContent(
             )
             TransportButton(
                 icon = Icons.Rounded.SkipPrevious,
-                contentDescription = "Précédent",
+                contentDescription = stringResource(R.string.music_prev_cd),
                 isActive = false,
                 isFocused = focusTransport && state.musicTransportIndex == MusicTabNav.TRANSPORT_PREV,
                 isPrimary = false,
@@ -730,7 +730,7 @@ fun MusicTabContent(
             )
             TransportButton(
                 icon = if (music.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (music.isPlaying) "Pause" else "Lecture",
+                contentDescription = if (music.isPlaying) stringResource(R.string.music_pause_cd) else stringResource(R.string.music_play_cd),
                 isActive = music.isPlaying,
                 isFocused = focusTransport && state.musicTransportIndex == MusicTabNav.TRANSPORT_PLAY_PAUSE,
                 isPrimary = true,
@@ -739,7 +739,7 @@ fun MusicTabContent(
             )
             TransportButton(
                 icon = Icons.Rounded.SkipNext,
-                contentDescription = "Suivant",
+                contentDescription = stringResource(R.string.music_next_cd),
                 isActive = false,
                 isFocused = focusTransport && state.musicTransportIndex == MusicTabNav.TRANSPORT_NEXT,
                 isPrimary = false,
@@ -748,7 +748,7 @@ fun MusicTabContent(
             )
             TransportButton(
                 icon = if (music.repeatMode == MusicRepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                contentDescription = "Répéter",
+                contentDescription = stringResource(R.string.music_repeat_cd),
                 isActive = music.repeatMode != MusicRepeatMode.OFF,
                 isFocused = focusTransport && state.musicTransportIndex == MusicTabNav.TRANSPORT_REPEAT,
                 isPrimary = false,
@@ -757,11 +757,11 @@ fun MusicTabContent(
             )
             TransportButton(
                 icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                contentDescription = "Ouvrir Square",
+                contentDescription = stringResource(R.string.music_open_player, music.sourceLabel),
                 isActive = false,
                 isFocused = focusTransport && state.musicTransportIndex == MusicTabNav.TRANSPORT_OPEN_SQUARE,
                 isPrimary = false,
-                label = if (isCompactDualScreen) null else "Square",
+                label = if (isCompactDualScreen) null else music.sourceLabel,
                 onClick = onOpenSquare,
                 modifier = Modifier.weight(if (isCompactDualScreen) 1f else 1.3f)
             )
@@ -793,10 +793,10 @@ fun MusicTabContent(
             val hasBack = music.breadcrumbs.size > 1
             val currentCrumbTitle = music.breadcrumbs.lastOrNull()?.title
             val headerTitle = when {
-                music.usingQueueFallback -> "File d'attente Square"
+                music.usingQueueFallback -> stringResource(R.string.music_queue_title_for, music.sourceLabel)
                 hasBack && !currentCrumbTitle.isNullOrBlank() -> currentCrumbTitle
                 !currentCrumbTitle.isNullOrBlank() -> currentCrumbTitle
-                else -> "Bibliothèque Square"
+                else -> stringResource(R.string.music_library_default)
             }
             val hasPlayableTracks = music.browseItems.any { !it.isBrowsable && it.isPlayable }
 
@@ -822,7 +822,7 @@ fun MusicTabContent(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Retour",
+                                contentDescription = stringResource(R.string.music_back_cd),
                                 tint = palette.accentStart,
                                 modifier = Modifier.size(13.dp)
                             )
@@ -885,7 +885,7 @@ fun MusicTabContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = "Tout lire",
+                                contentDescription = stringResource(R.string.music_play_all),
                                 tint = palette.onAccent,
                                 modifier = Modifier.size(13.dp)
                             )
@@ -910,7 +910,7 @@ fun MusicTabContent(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Actualiser",
+                            contentDescription = stringResource(R.string.music_refresh),
                             tint = palette.textSecondary,
                             modifier = Modifier.size(14.dp)
                         )
@@ -1031,7 +1031,7 @@ private fun SingleScreenMusicHeader(
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = if (music.hasActiveTrack) music.title else "Aucune musique en cours",
+                text = if (music.hasActiveTrack) music.title else stringResource(R.string.music_no_track),
                 fontFamily = PoppinsFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
@@ -1043,7 +1043,7 @@ private fun SingleScreenMusicHeader(
                 text = if (music.hasActiveTrack) {
                     listOf(music.artist, music.album).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { music.sourceLabel }
                 } else {
-                    "Sélectionnez une playlist ou un titre Square"
+                    stringResource(R.string.music_pick_track_hint)
                 },
                 fontFamily = PoppinsFamily,
                 fontWeight = FontWeight.Medium,

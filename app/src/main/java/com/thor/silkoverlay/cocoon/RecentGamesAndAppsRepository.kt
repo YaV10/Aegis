@@ -14,7 +14,9 @@ import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.util.Log
 import android.view.Display
+import com.thor.silkoverlay.R
 import com.thor.silkoverlay.privileged.SilkPrivilegedClient
+import com.thor.silkoverlay.system.AegisLocaleManager
 import com.thor.silkoverlay.system.AppCloser
 import com.thor.silkoverlay.system.ForegroundAppTracker
 import com.thor.silkoverlay.system.OverlayPreferences
@@ -150,7 +152,7 @@ class RecentGamesAndAppsRepository(
             shortcutId = null,
             pinnedStem = null,
             title = title,
-            subtitle = "Jeu Android",
+            subtitle = AegisLocaleManager.localizedResourcesContext(appContext).getString(R.string.ov_android_game),
             platformBadge = "Android",
             lastPlayedMs = timestampMs
         )
@@ -338,7 +340,7 @@ class RecentGamesAndAppsRepository(
             itemsByKey[gameKey] = RecentGameUiItem(
                 gameKey = gameKey,
                 title = label,
-                subtitle = "Jeu Android",
+                subtitle = AegisLocaleManager.localizedResourcesContext(appContext).getString(R.string.ov_android_game),
                 platformBadge = "Android",
                 lastPlayedMs = lastUsed,
                 totalPlaytimeMs = totalMs,

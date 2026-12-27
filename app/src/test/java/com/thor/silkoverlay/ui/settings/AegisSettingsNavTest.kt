@@ -134,13 +134,16 @@ class AegisSettingsNavTest {
 
     @Test
     fun dialogNavigation_movesSafelyAcrossAllRows() {
+        assertEquals(listOf(1, 6, 4, 4, 4, 4, 4, 2), AegisSettingsNav.dialogRowSizes())
+        assertEquals(ShortcutTrigger.entries.size, AegisSettingsNav.dialogRowSizes().subList(2, 7).sum())
+
         val modRight = AegisSettingsNav.moveDialog(1, 5, 1, 0)
         assertEquals(1 to 5, modRight)
 
         val toTriggers = AegisSettingsNav.moveDialog(1, 5, 0, 1)
-        assertEquals(2 to 4, toTriggers)
+        assertEquals(2 to 3, toTriggers)
 
-        val toButtons = AegisSettingsNav.moveDialog(5, 3, 0, 1)
-        assertEquals(6 to 1, toButtons)
+        val toButtons = AegisSettingsNav.moveDialog(6, 3, 0, 1)
+        assertEquals(7 to 1, toButtons)
     }
 }

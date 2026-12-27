@@ -130,7 +130,7 @@ object ForegroundAppTracker {
 
         return ActiveAppInfo(
             packageName = pkg,
-            label = if (isLauncher && label.isBlank()) "Accueil" else label,
+            label = if (isLauncher && label.isBlank()) AegisLocaleManager.localizedResourcesContext(context).getString(R.string.ov_home_badge) else label,
             icon = icon,
             isLauncher = isLauncher
         )

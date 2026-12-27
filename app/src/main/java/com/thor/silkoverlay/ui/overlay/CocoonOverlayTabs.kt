@@ -193,7 +193,7 @@ fun FloatingShoulderHudPill(
             else -> Icons.Rounded.BrightnessHigh
         }
     }
-    val label = if (kind == ShoulderHudKind.VOLUME) "Volume" else "Luminosité"
+    val label = if (kind == ShoulderHudKind.VOLUME) stringResource(R.string.pair_volume) else stringResource(R.string.pair_brightness)
     val clamped = percent.coerceIn(0, 100)
 
     Row(
@@ -276,7 +276,7 @@ fun QuickLaunchTabContent(
             // Section 1: Jeux récents
             SectionHeaderRow(
                 icon = Icons.Rounded.History,
-                title = "Jeux récents",
+                title = stringResource(R.string.ov_recent_games_title),
                 badgeText = if (state.recentGames.isNotEmpty()) "${state.recentGames.size}" else null
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -302,7 +302,7 @@ fun QuickLaunchTabContent(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Aucun jeu récent détecté — lancez un jeu pour le retrouver ici",
+                        text = stringResource(R.string.ov_recent_games_empty),
                         style = CocoonTheme.typography.body,
                         color = palette.textMuted
                     )
@@ -666,7 +666,7 @@ private fun PinnedAppShortcutTile(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "▼ Bas",
+                        text = stringResource(R.string.ov_bottom_chip),
                         fontFamily = PoppinsFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 8.5.sp,
@@ -713,14 +713,14 @@ private fun ManageAppsTile(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Add,
-                contentDescription = "Gérer les applications",
+                contentDescription = stringResource(R.string.ov_manage_apps_cd),
                 tint = palette.accentStart,
                 modifier = Modifier.size(20.dp)
             )
         }
         Spacer(modifier = Modifier.height(7.dp))
         Text(
-            text = "Gérer",
+            text = stringResource(R.string.ov_manage),
             fontFamily = PoppinsFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 10.5.sp,
@@ -775,7 +775,7 @@ private fun AppPickerModal(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Épingler des applications (${apps.count { it.isPinned }})",
+                    text = stringResource(R.string.ov_pin_apps_title, apps.count { it.isPinned }),
                     style = CocoonTheme.typography.sectionTitle,
                     color = palette.textPrimary
                 )
@@ -788,7 +788,7 @@ private fun AppPickerModal(
                         .padding(horizontal = 12.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        text = "Fermer (B)",
+                        text = stringResource(R.string.ov_close_b),
                         style = CocoonTheme.typography.caption,
                         color = palette.textPrimary
                     )
@@ -864,7 +864,7 @@ private fun AppPickerModal(
                         if (app.isPinned) {
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "Épinglée",
+                                contentDescription = stringResource(R.string.ov_pinned_cd),
                                 tint = palette.accentStart,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -941,7 +941,7 @@ fun TaskManagerTabContent(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "RAM : ${ram.usedGbText} / ${ram.totalGbText}",
+                        text = stringResource(R.string.ov_ram_usage, ram.usedGbText, ram.totalGbText),
                         fontFamily = PoppinsFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 10.5.sp,
@@ -966,7 +966,7 @@ fun TaskManagerTabContent(
                         }
                     }
                     Text(
-                        text = "${ram.freePercent}% libre",
+                        text = stringResource(R.string.ov_ram_free_pct, ram.freePercent),
                         style = CocoonTheme.typography.caption,
                         color = palette.textMuted,
                         maxLines = 1
@@ -984,7 +984,7 @@ fun TaskManagerTabContent(
                     if (state.hasBottomDisplay) {
                         ToolbarPillButton(
                             icon = Icons.Rounded.SwapVert,
-                            label = "Inverser",
+                            label = stringResource(R.string.ov_task_swap),
                             isFocused = swapFocused,
                             isPrimary = true,
                             onClick = onSwapDisplays,
@@ -993,14 +993,14 @@ fun TaskManagerTabContent(
                     }
                     ToolbarPillButton(
                         icon = Icons.Rounded.Layers,
-                        label = "Multitâche",
+                        label = stringResource(R.string.ov_prompt_recents),
                         isFocused = recentsFocused,
                         onClick = onOpenAndroidRecents,
                         modifier = Modifier.weight(1f)
                     )
                     ToolbarPillButton(
                         icon = Icons.Rounded.DeleteSweep,
-                        label = "Tout fermer",
+                        label = stringResource(R.string.ov_task_close_all),
                         isFocused = closeAllFocused,
                         isDanger = true,
                         enabled = hasClosable,
@@ -1037,7 +1037,7 @@ fun TaskManagerTabContent(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "RAM : ${ram.usedGbText} / ${ram.totalGbText}",
+                            text = stringResource(R.string.ov_ram_usage, ram.usedGbText, ram.totalGbText),
                             fontFamily = PoppinsFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 11.sp,
@@ -1062,7 +1062,7 @@ fun TaskManagerTabContent(
                             }
                         }
                         Text(
-                            text = "${ram.freePercent}% libre",
+                            text = stringResource(R.string.ov_ram_free_pct, ram.freePercent),
                             style = CocoonTheme.typography.caption,
                             color = palette.textMuted,
                             maxLines = 1
@@ -1072,7 +1072,7 @@ fun TaskManagerTabContent(
                     if (state.hasBottomDisplay) {
                         ToolbarPillButton(
                             icon = Icons.Rounded.SwapVert,
-                            label = "Inverser",
+                            label = stringResource(R.string.ov_task_swap),
                             isFocused = swapFocused,
                             isPrimary = true,
                             onClick = onSwapDisplays
@@ -1081,14 +1081,14 @@ fun TaskManagerTabContent(
 
                     ToolbarPillButton(
                         icon = Icons.Rounded.Layers,
-                        label = "Multitâche (R3)",
+                        label = stringResource(R.string.ov_task_recents_r3),
                         isFocused = recentsFocused,
                         onClick = onOpenAndroidRecents
                     )
 
                     ToolbarPillButton(
                         icon = Icons.Rounded.DeleteSweep,
-                        label = "Tout fermer",
+                        label = stringResource(R.string.ov_task_close_all),
                         isFocused = closeAllFocused,
                         isDanger = true,
                         enabled = hasClosable,
@@ -1111,7 +1111,7 @@ fun TaskManagerTabContent(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Aucune application active en arrière-plan",
+                        text = stringResource(R.string.ov_task_empty),
                         style = CocoonTheme.typography.body,
                         color = palette.textMuted
                     )
@@ -1334,7 +1334,7 @@ private fun RunningTaskCard(
         if (!task.isProtected) {
             MiniTaskIconButton(
                 icon = Icons.Rounded.Close,
-                contentDescription = "Fermer la tâche",
+                contentDescription = stringResource(R.string.ov_task_close_cd),
                 tint = palette.dangerStart,
                 onClick = onClose
             )

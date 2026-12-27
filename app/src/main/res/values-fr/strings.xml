@@ -203,7 +203,9 @@
         <item quantity="other">%d applis ignorées (raccourcis désactivés dans ces apps)</item>
     </plurals>
     <string name="settings_sc_ignored_manage_count">%d • Gérer</string>
-    <string name="settings_sc_hint">Touchez un raccourci pour changer ses touches ou le désactiver individuellement.</string>
+    <string name="settings_sc_hint">Appuyez sur le badge de touche (ou A) pour remapper • Utilisez le bouton (ou X) pour activer/désactiver.</string>
+    <string name="settings_sc_edit_btn">Modifier</string>
+    <string name="settings_sc_dialog_hint">▲▼◀▶ Naviguer • %1$s Choisir • %2$s Annuler</string>
 
     <!-- Shortcut Editor & Ignored Apps Dialogs -->
     <string name="dialog_sc_modifier">Touche modificatrice (maintenue)</string>
@@ -402,4 +404,81 @@
     <string name="settings_music_source_label">Source musicale</string>
     <string name="settings_music_source_auto">Auto</string>
     <string name="hub_hint_music_player">▲▼◀▶ Naviguer • %1$s Valider • X Lecture • Y Lecteur • %2$s Retour</string>
+
+    <!-- v1.0.1 Complete Overlay & Repository Localization -->
+    <string name="ov_quick_menu_title">Menu rapide Aegis</string>
+    <string name="ov_home_screen">Écran d\'accueil</string>
+    <string name="ov_home_badge">Accueil</string>
+    <string name="ov_badge_now_playing">PARTIE EN COURS</string>
+    <string name="ov_badge_last_played">DERNIER JEU LANCÉ</string>
+    <string name="ov_badge_recent_game">JEU RÉCENT</string>
+    <string name="ov_android_game">Jeu Android</string>
+    <string name="ov_no_active_game">Aucune partie active</string>
+    <string name="ov_game_unidentified">Jeu non identifié</string>
+    <string name="ov_detecting_game">Détection en cours…</string>
+    <string name="ov_launch_top_bottom_short">%1$s Haut • Y Bas</string>
+    <string name="ov_launch_top_bottom_full">%1$s Écran Haut  •  Y Écran Bas</string>
+    <string name="ov_slider_adjust">◀ ▶ Ajuster</string>
+    <string name="ov_slider_edit">%1$s Éditer</string>
+    <string name="ov_sync">Synchroniser</string>
+    <string name="ov_battery">Batterie</string>
+    <string name="ov_quit">Quitter</string>
+    <string name="ov_quitting_ellipsis">Quitter…</string>
+    <string name="ov_hold_quit_short">Maint. Quitter</string>
+
+    <string name="ov_prompt_vol">Vol.</string>
+    <string name="ov_prompt_bright">Lum.</string>
+    <string name="ov_prompt_screens">Écrans</string>
+    <string name="ov_prompt_recents">Multitâche</string>
+    <string name="ov_prompt_settings">Réglages</string>
+    <string name="ov_prompt_tabs">Onglets</string>
+    <string name="ov_prompt_close">Fermer</string>
+    <string name="ov_prompt_navigate">Naviguer</string>
+    <string name="ov_prompt_select_play">Valider / Lire</string>
+    <string name="ov_prompt_play_pause">Lecture/Pause</string>
+    <string name="ov_prompt_back_close">Retour / Fermer</string>
+    <string name="ov_prompt_manage_apps">Gérer apps</string>
+    <string name="ov_prompt_switch">Basculer</string>
+    <string name="ov_prompt_other_screen">Autre écran ⇅</string>
+    <string name="ov_prompt_close_task">Fermer tâche</string>
+
+    <string name="ov_recent_games_title">Jeux récents</string>
+    <string name="ov_recent_games_empty">Aucun jeu récent détecté — lancez un jeu pour le retrouver ici</string>
+    <string name="ov_bottom_chip">▼ Bas</string>
+    <string name="ov_manage">Gérer</string>
+    <string name="ov_manage_apps_cd">Gérer les applications</string>
+    <string name="ov_pin_apps_title">Épingler des applications (%d)</string>
+    <string name="ov_close_b">Fermer (B)</string>
+    <string name="ov_pinned_cd">Épinglée</string>
+    <string name="ov_ram_usage">RAM : %1$s / %2$s</string>
+    <string name="ov_ram_free_pct">%d%% libre</string>
+    <string name="ov_task_swap">Inverser</string>
+    <string name="ov_task_recents_r3">Multitâche (R3)</string>
+    <string name="ov_task_close_all">Tout fermer</string>
+    <string name="ov_task_empty">Aucune application active en arrière-plan</string>
+    <string name="ov_task_close_cd">Fermer la tâche</string>
+
+    <string name="music_status_playing">LECTURE</string>
+    <string name="music_status_paused">PAUSE</string>
+    <string name="music_status_loading">CHARGEMENT…</string>
+    <string name="music_status_now_playing">EN LECTURE</string>
+    <string name="music_status_in_pause">EN PAUSE</string>
+    <string name="music_status_connecting">CONNEXION…</string>
+    <string name="music_status_ready">PRÊT</string>
+    <string name="music_status_absent">ABSENT</string>
+    <string name="music_prev_cd">Précédent</string>
+    <string name="music_play_cd">Lecture</string>
+    <string name="music_pause_cd">Pause</string>
+    <string name="music_next_cd">Suivant</string>
+    <string name="music_shuffle_cd">Aléatoire</string>
+    <string name="music_repeat_cd">Répéter</string>
+    <string name="music_repeat_one">Répéter 1</string>
+    <string name="music_repeat_all">Répéter tout</string>
+    <string name="music_back_cd">Retour</string>
+    <string name="music_no_track">Aucune musique en cours</string>
+    <string name="music_not_installed_title">Aucun lecteur installé</string>
+    <string name="music_not_installed_sub">Installez un lecteur compatible (Spotify, YT Music, Square, VLC…) pour contrôler votre musique</string>
+    <string name="music_library_default">Bibliothèque musicale</string>
+    <string name="music_queue_title_for">File d\'attente %s</string>
+    <string name="music_pick_track_hint">Sélectionnez une playlist ou un titre</string>
 </resources>

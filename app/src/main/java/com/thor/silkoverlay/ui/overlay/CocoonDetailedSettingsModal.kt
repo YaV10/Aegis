@@ -720,7 +720,7 @@ private fun ModalSliderRow(
                     ) {
                         Icon(
                             imageVector = trailingActionIcon,
-                            contentDescription = "Synchroniser",
+                            contentDescription = stringResource(R.string.ov_sync),
                             tint = palette.accentStart,
                             modifier = Modifier.size(11.dp)
                         )

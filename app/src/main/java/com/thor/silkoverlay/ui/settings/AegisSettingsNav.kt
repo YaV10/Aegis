@@ -259,10 +259,10 @@ object AegisSettingsNav {
      * Pure grid for ShortcutEditorDialog:
      * Row 0: [0] Enabled toggle
      * Row 1: [0..5] 6 modifiers
-     * Row 2..5: [0..4] 20 triggers (5 per row)
-     * Row 6: [0] Annuler | [1] Enregistrer
+     * Row 2..6: [0..3] 20 triggers (4 per row so combo labels never truncate)
+     * Row 7: [0] Cancel | [1] Save
      */
-    fun dialogRowSizes(): List<Int> = listOf(1, 6, 5, 5, 5, 5, 2)
+    fun dialogRowSizes(): List<Int> = listOf(1, 6, 4, 4, 4, 4, 4, 2)
 
     fun moveDialog(row: Int, col: Int, dx: Int, dy: Int): Pair<Int, Int> {
         val sizes = dialogRowSizes()

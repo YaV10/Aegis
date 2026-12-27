@@ -237,8 +237,8 @@ fun CocoonTopShowcaseScreen(
                 OverlayTopHeader(
                     statusLabel = when {
                         meta != null && meta.isLiveGame -> meta.platformBadge
-                        !state.activeApp.isLauncher -> "En jeu"
-                        else -> "Accueil"
+                        !state.activeApp.isLauncher -> stringResource(R.string.ov_in_game)
+                        else -> stringResource(R.string.ov_home_badge)
                     },
                     isInGame = !state.activeApp.isLauncher,
                     selectedTab = state.selectedTab,
@@ -440,11 +440,11 @@ private fun ShowcaseActiveGameCard(
     val displayIcon = state.cocoonIconBitmap ?: fallbackAppIcon
 
     val titleText = meta?.title
-        ?: if (state.activeApp.isLauncher) "Menu rapide Aegis" else state.activeApp.label
+        ?: if (state.activeApp.isLauncher) stringResource(R.string.ov_quick_menu_title) else state.activeApp.label
     val subtitleText = meta?.subtitle
-        ?: if (state.activeApp.isLauncher) "Écran d'accueil" else state.activeApp.packageName
+        ?: if (state.activeApp.isLauncher) stringResource(R.string.ov_home_screen) else state.activeApp.packageName
     val platformBadge = meta?.platformBadge
-        ?: if (state.activeApp.isLauncher) "Accueil" else "Android"
+        ?: if (state.activeApp.isLauncher) stringResource(R.string.ov_home_badge) else "Android"
     val isLiveGame = meta?.isLiveGame ?: !state.activeApp.isLauncher
     val isLastPlayedPreview = meta?.isLastPlayedPreview ?: false
 
@@ -453,8 +453,8 @@ private fun ShowcaseActiveGameCard(
         logoBitmap = logoBitmap,
         iconBitmap = displayIcon,
         statusBadge = when {
-            isLiveGame -> "PARTIE EN COURS"
-            isLastPlayedPreview -> "DERNIER JEU LANCÉ"
+            isLiveGame -> stringResource(R.string.ov_badge_now_playing)
+            isLastPlayedPreview -> stringResource(R.string.ov_badge_last_played)
             else -> null
         },
         statusDotActive = isLiveGame,
@@ -467,7 +467,7 @@ private fun ShowcaseActiveGameCard(
         if (isLiveGame) {
             HeroPlaytimePill(
                 icon = Icons.Rounded.Timer,
-                label = "Session",
+                label = stringResource(R.string.ov_session_time),
                 value = DurationFormatter.formatSession(meta?.currentSessionMs ?: 0L),
                 accentTint = palette.accentStart,
                 onDarkHero = hasHero
@@ -476,7 +476,7 @@ private fun ShowcaseActiveGameCard(
         if (meta != null && (isLiveGame || isLastPlayedPreview)) {
             HeroPlaytimePill(
                 icon = Icons.Rounded.History,
-                label = "Total",
+                label = stringResource(R.string.ov_total_time),
                 value = DurationFormatter.formatTotal(meta.totalPlaytimeMs),
                 accentTint = palette.accentEnd,
                 onDarkHero = hasHero
@@ -500,7 +500,7 @@ private fun ShowcaseRecentGameCard(
         heroBitmap = heroBitmap,
         logoBitmap = logoBitmap,
         iconBitmap = iconBitmap,
-        statusBadge = "JEU RÉCENT",
+        statusBadge = stringResource(R.string.ov_badge_recent_game),
         statusDotActive = true,
         platformBadge = item.platformBadge,
         title = item.title,
@@ -510,7 +510,7 @@ private fun ShowcaseRecentGameCard(
         if (item.totalPlaytimeMs > 0L) {
             HeroPlaytimePill(
                 icon = Icons.Rounded.History,
-                label = "Total",
+                label = stringResource(R.string.ov_total_time),
                 value = DurationFormatter.formatTotal(item.totalPlaytimeMs),
                 accentTint = palette.accentEnd,
                 onDarkHero = hasHero
@@ -519,7 +519,7 @@ private fun ShowcaseRecentGameCard(
         HeroPlaytimePill(
             icon = Icons.Rounded.PlayArrow,
             label = stringResource(R.string.hub_launch),
-            value = "$confirmGlyph Haut • Y Bas",
+            value = stringResource(R.string.ov_launch_top_bottom_short, confirmGlyph),
             accentTint = palette.accentStart,
             onDarkHero = hasHero
         )
@@ -804,7 +804,7 @@ private fun ShowcaseAppCard(
                 HeroPlaytimePill(
                     icon = Icons.Rounded.PlayArrow,
                     label = stringResource(R.string.common_open),
-                    value = "$confirmGlyph Écran Haut  •  Y Écran Bas",
+                    value = stringResource(R.string.ov_launch_top_bottom_full, confirmGlyph),
                     accentTint = palette.accentStart,
                     onDarkHero = false
                 )
@@ -823,7 +823,7 @@ private fun ShowcaseTaskCard(
 ) {
     val palette = CocoonTheme.palette
     val confirmGlyph = if (swapConfirmCancel) "B" else "A"
-    val screenLabel = if (task.displayId == 0) "Écran Haut" else "Écran Bas"
+    val screenLabel = if (task.displayId == 0) stringResource(R.string.ov_top_screen) else stringResource(R.string.ov_bottom_screen)
     Box(
         modifier = modifier.cocoonBevelSurface(
             cornerRadius = 26.dp,
@@ -1633,7 +1633,7 @@ private fun HubSliderContainer(
             )
             if (isFocused) {
                 Text(
-                    text = if (isEditing) "◀ ▶ Ajuster" else "$confirmGlyph Éditer",
+                    text = if (isEditing) stringResource(R.string.ov_slider_adjust) else stringResource(R.string.ov_slider_edit, confirmGlyph),
                     fontFamily = PoppinsFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 9.sp,
