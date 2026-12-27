@@ -1,0 +1,113 @@
+# Aegis
+
+A console-style quick overlay and dual-thumb controller shortcut utility for Android handhelds (Android 12+).
+
+> **A quick note on how this started:** Aegis was never originally meant to be published. I built it purely for myself to make my own handheld feel more like a modern home console without relying on Shizuku or ADB. After using it every day, I figured others might enjoy it too — so **v1.0.0** is an initial public release to see if the project clicks with the community and to gather feedback, bug reports, and requests for other devices and frontends.
+
+> **Transparency — 100% AI-built:** This application was written **100% by AI** under my direction and tested on my own hardware. Please take that for what it implies: the codebase may contain rough edges, unconventional architecture, or subtle bugs — especially on devices, firmwares, or Android versions I haven't been able to test. Use it at your own discretion, feel free to review the source code, and bug reports or PRs from human developers are very welcome.
+
+> **Visual inspiration:** The overlay's aesthetic, glass-like beveled surfaces, and overall console layout are heavily inspired by **Cocoon**. Aegis contains no proprietary assets or code from Cocoon — default UI sounds are synthesized procedurally at runtime.
+
+---
+
+## Features
+
+- **Console-style quick overlay**
+  - Opens with **Home** (single press, double press, or long press) and is fully navigable by controller (D-Pad, analog stick with console-style two-stage repeat, touch).
+  - **Dual-screen mode** (game showcase on top, full touch & controller hub on bottom) and **automatic single-screen adaptation** (hides dual-screen controls, swap/focus actions, bottom display sliders, and unavailable hardware toggles such as 120 Hz or joystick LEDs).
+- **Zero-Shizuku / Zero-ADB native operation**
+  - On supported AYN / Retroid firmwares, hardware controls, true app closing (`force-stop`), task management, display swapping, and display focus switching work natively — no Developer Mode, no ADB, and no Shizuku required. That means anti-cheat games (like Fortnite) work happily alongside Aegis.
+- **Zero-leak global in-game shortcuts**
+  - Hold **Home** (left thumb) or **Back** (right thumb) + any trigger/button to adjust volume or brightness, take screenshots, swap displays, toggle display focus, open Android Recents, control music, or return home / quit per screen without leaking inputs to the active game.
+  - Every shortcut is **optional and customizable**, with a **per-app ignored list** (e.g., Moonlight, Chiaki, or emulators with custom hotkeys).
+- **Universal Music Player**
+  - Auto-discovers installed `MediaLibraryService` / `MediaBrowserService` players (e.g., Square, Spotify, YouTube Music, Poweramp, Symfonium, Musicolet, VLC) with full playlist/library/queue browsing when supported.
+  - Falls back seamlessly to Android's **active `MediaSession`** (play/pause, skip, seek, live progress, artwork) for any music app — plus a zero-permission media-key fallback.
+  - Displays a compact **2/3 game showcase + 1/3 music card** split on the Now Playing tab when a track is active.
+- **Per-display quick settings & Task Manager**
+  - Independent or synced brightness & volume sliders (click-to-edit so controller navigation never drifts), Night Mode, Haptics, and 120 Hz / joystick LED controls where supported.
+  - Live task manager with RAM readout, focus/move-to-other-screen/close actions, and quick access to Android Recents.
+- **Themes, Dynamic Accent & Autonomous SFX**
+  - 3 theme modes (**Dark**, **True OLED**, **Light**), **11 accent palettes**, and **Dynamic Accent** extraction from the active screen.
+  - 15 built-in synthesized console UI sounds (`aegis_default`), plus optional external sound packs placed under `/sdcard/Aegis/sounds/` or `/sdcard/Cocoon/assets/sounds/`.
+- **Localization**
+  - Full **English (default)** and **French** translations with automatic system language detection and an in-app language picker (**System / English / Français**).
+- **First-run setup guide & Nintendo/Xbox layout toggle**
+  - 4-step controller-navigable walkthrough covering permissions (including battery exemption), shortcut cheat sheet, **all** themes/accents, and **A/B swap**.
+
+---
+
+## Device & Frontend Compatibility (v1.0.0)
+
+| Capability | AYN (Thor / Odin 2*) & Retroid* | Other Android 12+ Devices |
+| :--- | :---: | :---: |
+| Overlay, brightness, volume, screenshots, music, themes, SFX | Yes | Yes |
+| Hardware Home interception & zero-leak Home/Back chords | Yes (`com.odin.mapping` / `com.rp.mapping`) | Limited by Android OS (Accessibility fallback) |
+| True force-stop, task manager, swap & focus display | Yes (via `PServerBinder`, no Shizuku/ADB) | Not available without privileged backend |
+| Dual-screen hub / swap / focus | Auto-enabled when 2 displays are present | Auto-hidden on single-screen devices |
+
+*\*Exact firmware capabilities vary by model.*
+
+- **Frontends in v1.0.0:** Rich game artwork, launch logs, and playtime tracking currently support **Cocoon** out of the box, with a clean generic Android fallback (app icon, title, live session timer, and recent Android apps) when Cocoon is not installed. Support for additional frontends (**ES-DE**, **RetroArch**, **Daijishō**, **iiSU**, etc.) is planned based on community feedback.
+
+---
+
+## Installation
+
+1. Download `Aegis-v1.0.0-release.apk` from the **Releases** page (compatible with **Obtainium**).
+2. Install the APK on your Android 12+ handheld (`minSdk 31`, `targetSdk 34`).
+3. Launch **Aegis** and follow the 4-step setup guide:
+   - On supported AYN devices, tap **1-Click Setup** to grant all permissions, enable the Accessibility Service, exempt battery optimization, and enable universal media access automatically.
+   - On other devices, enable **Accessibility**, **Overlay**, **Modify system settings**, and optionally **Battery exemption**, **Media Access**, and **All files access**.
+
+> **Note on the Media Access permission:** Aegis registers a minimal passive `NotificationListenerService` solely so Android's `MediaSessionManager.getActiveSessions()` exposes the currently playing track and artwork. Aegis does **not** read, log, or store any notifications.
+
+---
+
+## Building from Source
+
+### Prerequisites
+- JDK 17
+- Android SDK (API 34)
+
+### Build Debug / Run Tests
+```bash
+./gradlew testDebugUnitTest assembleDebug
+```
+
+### Build Signed Release APK
+1. Copy `keystore.properties.example` to `keystore.properties` (gitignored):
+   ```properties
+   storeFile=aegis-release.jks
+   storePassword=YOUR_STORE_PASSWORD
+   keyAlias=aegis
+   keyPassword=YOUR_KEY_PASSWORD
+   ```
+   *(Alternatively, set `AEGIS_KEYSTORE_FILE`, `AEGIS_KEYSTORE_PASSWORD`, `AEGIS_KEY_ALIAS`, and `AEGIS_KEY_PASSWORD` as environment variables.)*
+2. Run:
+   ```bash
+   ./gradlew assembleRelease
+   ```
+   The signed, R8-shrunk APK is written to `app/build/outputs/apk/release/Aegis-v1.0.0-release.apk`.
+
+---
+
+## Feedback & Roadmap
+
+Since this is a v1.0 shared from a personal project, **issues and feedback are especially welcome**:
+- Which handheld & Android version are you using?
+- Which frontend would you like supported next (ES-DE, RetroArch, Daijishō, Beacon, iiSU…)?
+- Any bugs, rough edges, or translation improvements?
+
+Possible next steps depending on community interest:
+- Multi-frontend provider architecture (`ES-DE`, `RetroArch`, etc.)
+- Optional Shizuku backend for non-AYN devices that want true task management / force-stop
+- Additional languages (ES, DE, JA, …)
+- Export / import configuration backup
+
+---
+
+## License & Notices
+
+- Licensed under the **MIT License** — see [LICENSE](LICENSE).
+- Third-party font, library, and design inspiration notices — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

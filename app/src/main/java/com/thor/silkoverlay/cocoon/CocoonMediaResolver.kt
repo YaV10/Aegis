@@ -1,0 +1,351 @@
+package com.thor.silkoverlay.cocoon
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Environment
+import android.os.SystemClock
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import java.io.File
+import java.util.Locale
+
+/**
+ * Resolves Cocoon downloaded media (hero, logo, icon, dock_icon, screenshots) directly
+ * from /sdcard/Cocoon/downloaded_media/ (requires MANAGE_EXTERNAL_STORAGE because of .nomedia).
+ */
+class CocoonMediaResolver(
+    private val cocoonRoot: File = File(Environment.getExternalStorageDirectory(), "Cocoon")
+) {
+    private val mediaRoot = File(cocoonRoot, "downloaded_media")
+    private val validExtensions = setOf("png", "webp", "jpg", "jpeg")
+
+    private var cachedIndex: Map<String, Map<String, List<File>>> = emptyMap()
+    private var lastIndexTimeMs: Long = 0L
+    private var lastRootModified: Long = -1L
+
+    fun hasReadableCocoonFolder(): Boolean {
+        return try {
+            cocoonRoot.exists() && cocoonRoot.isDirectory && cocoonRoot.canRead()
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    fun getLaunchDebugLogFile(): File = File(cocoonRoot, "launch_debug.log")
+
+    fun getCocoonRoot(): File = cocoonRoot
+
+    fun listPinnedStemsForPackage(packageName: String): List<String> {
+        val index = getOrBuildIndex()
+        if (index.isEmpty() || packageName.isBlank()) return emptyList()
+        val pkgPrefix = "pinned_${CocoonShortcutParser.sanitizeForCocoonPinned(packageName)}_".lowercase(Locale.ROOT)
+        val stems = LinkedHashSet<String>()
+        for (typeMap in index.values) {
+            for (files in typeMap.values) {
+                for (f in files) {
+                    val stem = f.nameWithoutExtension
+                    if (stem.lowercase(Locale.ROOT).startsWith(pkgPrefix)) {
+                        stems.add(stem)
+                    }
+                }
+            }
+        }
+        return stems.toList()
+    }
+
+    fun listAllPinnedStemsLower(): Set<String> {
+        val index = getOrBuildIndex()
+        if (index.isEmpty()) return emptySet()
+        val stems = LinkedHashSet<String>()
+        for (typeMap in index.values) {
+            for (files in typeMap.values) {
+                for (f in files) {
+                    val stem = f.nameWithoutExtension.lowercase(Locale.ROOT)
+                    if (stem.startsWith("pinned_")) {
+                        stems.add(stem)
+                    }
+                }
+            }
+        }
+        return stems
+    }
+
+    /**
+     * Returns lowercase stems for native Android games scraped by Cocoon
+     * (files in android_app/hero or android_app/logo that aren't `pinned_*`).
+     */
+    fun listCocoonAndroidGameStemsLower(): Set<String> {
+        val index = getOrBuildIndex()
+        val androidMap = index["android_app"] ?: return emptySet()
+        val stems = LinkedHashSet<String>()
+        for (type in listOf("hero", "logo")) {
+            val files = androidMap[type] ?: continue
+            for (f in files) {
+                val stem = f.nameWithoutExtension.lowercase(Locale.ROOT)
+                if (!stem.startsWith("pinned_")) {
+                    stems.add(stem)
+                }
+            }
+        }
+        return stems
+    }
+
+    fun resolveMedia(
+        platformSlug: String?,
+        romStem: String?,
+        gameTitle: String?,
+        packageName: String?,
+        pinnedStem: String? = null
+    ): CocoonMediaPaths {
+        val index = getOrBuildIndex()
+        if (index.isEmpty()) return CocoonMediaPaths()
+
+        val orderedPlatforms = buildCandidatePlatforms(platformSlug, index.keys)
+        val candidateKeys = buildCandidateKeys(romStem, gameTitle, packageName, pinnedStem)
+        if (candidateKeys.isEmpty()) return CocoonMediaPaths()
+
+        // Allow bare `pinned_<pkg>` prefix matching ONLY when strictly 1 distinct stem exists
+        val allowBarePinnedPrefix = if (pinnedStem.isNullOrBlank() && !packageName.isNullOrBlank()) {
+            val stems = listPinnedStemsForPackage(packageName)
+            stems.map { it.lowercase(Locale.ROOT) }.distinct().size == 1
+        } else {
+            false
+        }
+
+        val heroMatch = findFirstMatch(
+            index, orderedPlatforms, candidateKeys,
+            listOf("hero", "screenshot_gameplay", "screenshot_title"),
+            allowBarePinnedPrefix
+        )
+        val logoMatch = findFirstMatch(
+            index, orderedPlatforms, candidateKeys,
+            listOf("logo"),
+            allowBarePinnedPrefix
+        )
+        val iconMatch = findFirstMatch(
+            index, orderedPlatforms, candidateKeys,
+            listOf("icon", "dock_icon"),
+            allowBarePinnedPrefix
+        )
+
+        val matchedPlatform = heroMatch?.first ?: logoMatch?.first ?: iconMatch?.first
+        return CocoonMediaPaths(
+            heroFile = heroMatch?.second,
+            logoFile = logoMatch?.second,
+            iconFile = iconMatch?.second,
+            matchedPlatform = matchedPlatform
+        )
+    }
+
+    @Synchronized
+    private fun getOrBuildIndex(): Map<String, Map<String, List<File>>> {
+        if (!mediaRoot.exists() || !mediaRoot.canRead()) {
+            cachedIndex = emptyMap()
+            return cachedIndex
+        }
+        val now = SystemClock.uptimeMillis()
+        val modified = mediaRoot.lastModified()
+        if (cachedIndex.isNotEmpty() && now - lastIndexTimeMs < INDEX_TTL_MS && modified == lastRootModified) {
+            return cachedIndex
+        }
+
+        val built = mutableMapOf<String, MutableMap<String, MutableList<File>>>()
+        val platformDirs = mediaRoot.listFiles { f -> f.isDirectory } ?: emptyArray()
+        for (pDir in platformDirs) {
+            val platformKey = pDir.name.lowercase(Locale.ROOT)
+            val subMap = mutableMapOf<String, MutableList<File>>()
+            val typeDirs = pDir.listFiles { f -> f.isDirectory } ?: continue
+            for (tDir in typeDirs) {
+                val typeKey = tDir.name.lowercase(Locale.ROOT)
+                val files = tDir.listFiles { f ->
+                    f.isFile && f.extension.lowercase(Locale.ROOT) in validExtensions
+                }?.toList() ?: continue
+                if (files.isNotEmpty()) {
+                    subMap[typeKey] = files.toMutableList()
+                }
+            }
+            if (subMap.isNotEmpty()) {
+                built[platformKey] = subMap
+            }
+        }
+
+        cachedIndex = built
+        lastIndexTimeMs = now
+        lastRootModified = modified
+        return cachedIndex
+    }
+
+    private fun buildCandidatePlatforms(platformSlug: String?, available: Set<String>): List<String> {
+        val result = LinkedHashSet<String>()
+        val normalized = CocoonPlatformNames.normalizeSlug(platformSlug)
+        if (normalized != null) {
+            result.add(normalized)
+            when (normalized) {
+                "n3ds" -> result.add("3ds")
+                "windows" -> result.add("steam")
+                "android_app" -> result.add("android")
+            }
+        }
+        if ("android_app" in available) result.add("android_app")
+        available.sorted().forEach { result.add(it) }
+        return result.filter { it in available }
+    }
+
+    private fun buildCandidateKeys(
+        romStem: String?,
+        gameTitle: String?,
+        packageName: String?,
+        pinnedStem: String?
+    ): List<String> {
+        val exact = LinkedHashSet<String>()
+        if (!pinnedStem.isNullOrBlank()) {
+            exact.add(pinnedStem.trim().lowercase(Locale.ROOT))
+        }
+        if (!romStem.isNullOrBlank()) {
+            exact.add(romStem.trim().lowercase(Locale.ROOT))
+            exact.add(romStem.trim().replace(':', '_').lowercase(Locale.ROOT))
+        }
+        if (!gameTitle.isNullOrBlank()) {
+            exact.add(gameTitle.trim().lowercase(Locale.ROOT))
+            exact.add(gameTitle.trim().replace(':', '_').lowercase(Locale.ROOT))
+        }
+        if (!packageName.isNullOrBlank()) {
+            val sanitized = CocoonShortcutParser.sanitizeForCocoonPinned(packageName.trim()).lowercase(Locale.ROOT)
+            exact.add(sanitized)
+            exact.add("pinned_$sanitized")
+        }
+        return exact.toList()
+    }
+
+    private fun findFirstMatch(
+        index: Map<String, Map<String, List<File>>>,
+        orderedPlatforms: List<String>,
+        candidateKeys: List<String>,
+        preferredTypes: List<String>,
+        allowBarePinnedPrefix: Boolean
+    ): Pair<String, File>? {
+        val strippedKeys = candidateKeys
+            .filterNot { it.startsWith("pinned_") }
+            .map { stripRegionTags(it) }
+            .filter { it.length >= 3 }
+            .distinct()
+
+        for (type in preferredTypes) {
+            for (platform in orderedPlatforms) {
+                val files = index[platform]?.get(type) ?: continue
+                // Pass 1: exact stem match (puts explicit pinnedStem first)
+                for (key in candidateKeys) {
+                    val exact = files.firstOrNull {
+                        it.nameWithoutExtension.lowercase(Locale.ROOT) == key
+                    }
+                    if (exact != null) return platform to exact
+                }
+                // Pass 2: bare `pinned_<pkg>` prefix match ONLY when strictly 1 distinct stem exists
+                if (allowBarePinnedPrefix) {
+                    for (key in candidateKeys) {
+                        if (key.startsWith("pinned_")) {
+                            val prefixed = files.firstOrNull {
+                                it.nameWithoutExtension.lowercase(Locale.ROOT).startsWith("${key}_")
+                            }
+                            if (prefixed != null) return platform to prefixed
+                        }
+                    }
+                }
+                // Pass 3: region-stripped exact match (e.g. without "(Europe, Australia)")
+                for (sKey in strippedKeys) {
+                    val fuzzy = files.firstOrNull {
+                        stripRegionTags(it.nameWithoutExtension.lowercase(Locale.ROOT)) == sKey
+                    }
+                    if (fuzzy != null) return platform to fuzzy
+                }
+            }
+        }
+        return null
+    }
+
+    private fun stripRegionTags(raw: String): String {
+        return raw
+            .replace(REGION_TAG_REGEX, " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+    }
+
+    companion object {
+        private const val INDEX_TTL_MS = 30_000L
+        private val REGION_TAG_REGEX = Regex("""(\([^)]*\)|\[[^\]]*])""")
+
+        fun isStorageAccessGranted(): Boolean {
+            return try {
+                Environment.isExternalStorageManager()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+    }
+}
+
+/**
+ * Memory-bounded LRU bitmap loader for Cocoon hero, logo, and icon assets.
+ */
+object CocoonBitmapLoader {
+    private const val MAX_CACHE_BYTES = 18 * 1024 * 1024 // 18 MB
+    private val cache = object : LruCache<String, ImageBitmap>(MAX_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int {
+            return value.width * value.height * 4
+        }
+    }
+
+    fun loadImageBitmap(file: File?, maxWidth: Int, maxHeight: Int): ImageBitmap? {
+        if (file == null || !file.exists() || !file.canRead()) return null
+        val cacheKey = "${file.absolutePath}|${file.lastModified()}|${maxWidth}x${maxHeight}"
+        cache.get(cacheKey)?.let { return it }
+
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+            var sampleSize = 1
+            while (bounds.outWidth / sampleSize > maxWidth * 2 ||
+                bounds.outHeight / sampleSize > maxHeight * 2
+            ) {
+                sampleSize *= 2
+            }
+
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val decoded = BitmapFactory.decodeFile(file.absolutePath, opts) ?: return null
+            val imageBitmap = decoded.asImageBitmap()
+            cache.put(cacheKey, imageBitmap)
+            imageBitmap
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun loadArgbBitmap(file: File?, maxSize: Int): Bitmap? {
+        if (file == null || !file.exists() || !file.canRead()) return null
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sampleSize = 1
+            while (bounds.outWidth / sampleSize > maxSize * 2 ||
+                bounds.outHeight / sampleSize > maxSize * 2
+            ) {
+                sampleSize *= 2
+            }
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            BitmapFactory.decodeFile(file.absolutePath, opts)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+}

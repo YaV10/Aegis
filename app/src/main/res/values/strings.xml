@@ -1,0 +1,405 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App & Services -->
+    <string name="app_name">Aegis</string>
+    <string name="accessibility_service_label">Aegis</string>
+    <string name="accessibility_service_description">Detects the Home button, controller shortcuts, and the active app to display the Aegis quick overlay and manage displays.</string>
+    <string name="monitor_channel_name">Aegis Service</string>
+    <string name="monitor_channel_description">Keeps Home button and Aegis shortcut detection active.</string>
+    <string name="monitor_notification_title">Aegis active</string>
+    <string name="monitor_notification_text">Press Home to open the Aegis quick menu.</string>
+
+    <!-- Common -->
+    <string name="common_home">Home</string>
+    <string name="common_back">Back</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_confirm">Confirm</string>
+    <string name="common_close">Close</string>
+    <string name="common_save">Save</string>
+    <string name="common_reset">Reset</string>
+    <string name="common_manage">Manage</string>
+    <string name="common_open">Open</string>
+    <string name="common_enable">Enable</string>
+    <string name="common_on">ON</string>
+    <string name="common_off">OFF</string>
+    <string name="common_active">Active</string>
+    <string name="common_ready">Ready</string>
+    <string name="common_required">Required</string>
+    <string name="common_optional">Optional</string>
+    <string name="common_recommended">Recommended</string>
+    <string name="common_to_enable">Enable</string>
+    <string name="common_not_detected">Not detected</string>
+    <string name="common_disabled">Disabled</string>
+    <string name="common_quit">Quit</string>
+    <string name="common_resume">Resume</string>
+    <string name="common_settings">Settings</string>
+    <string name="common_tasks">Tasks</string>
+    <string name="common_music">Music</string>
+    <string name="common_shortcuts">Shortcuts</string>
+    <string name="common_now_playing">Now Playing</string>
+    <string name="common_loading">Loading…</string>
+    <string name="common_default_pack">Built-in (Default)</string>
+
+    <!-- Language -->
+    <string name="lang_section_label">Language</string>
+    <string name="lang_system">System</string>
+    <string name="lang_english">English</string>
+    <string name="lang_french">Français</string>
+
+    <!-- Home Activation Modes -->
+    <string name="mode_single_label">Single press</string>
+    <string name="mode_single_hint">1× Home opens the overlay</string>
+    <string name="mode_double_label">Double press</string>
+    <string name="mode_double_hint">Quick 2× Home opens the overlay</string>
+    <string name="mode_long_label">Long press</string>
+    <string name="mode_long_hint">Hold Home (420 ms) to open the overlay</string>
+
+    <!-- Themes & Accents -->
+    <string name="theme_dark">Dark</string>
+    <string name="theme_oled">True OLED</string>
+    <string name="theme_light">Light</string>
+    <string name="accent_dynamic">Dynamic</string>
+    <string name="accent_dynamic_desc">Automatically adapts to the active game screen colors</string>
+    <string name="accent_dynamic_active">Auto</string>
+    <string name="accent_silk">Dawn</string>
+
+    <!-- Assignable Pairs -->
+    <string name="pair_volume">Volume</string>
+    <string name="pair_brightness">Brightness</string>
+    <string name="pair_tabs">Tabs</string>
+
+    <!-- Shortcut Categories -->
+    <string name="sc_cat_audio">Audio &amp; Display</string>
+    <string name="sc_cat_capture">Captures &amp; Displays</string>
+    <string name="sc_cat_music">Music</string>
+    <string name="sc_cat_home">Home per Screen</string>
+    <string name="sc_cat_quit">Quit per Screen</string>
+
+    <!-- Shortcut Action Labels -->
+    <string name="sc_vol_down">Volume −</string>
+    <string name="sc_vol_up">Volume +</string>
+    <string name="sc_bright_down">Brightness −</string>
+    <string name="sc_bright_up">Brightness +</string>
+    <string name="sc_shot_top">Top Screen Capture</string>
+    <string name="sc_shot_single">Screenshot</string>
+    <string name="sc_shot_bottom">Bottom Screen Capture</string>
+    <string name="sc_swap_screens">Swap Displays</string>
+    <string name="sc_toggle_focus">Switch Screen Focus</string>
+    <string name="sc_recents">Android Recents</string>
+    <string name="sc_music_toggle">Music Play / Pause</string>
+    <string name="sc_home_top">Home — Top Screen</string>
+    <string name="sc_home_single">Return to Home</string>
+    <string name="sc_home_bottom">Home — Bottom Screen</string>
+    <string name="sc_home_both">Home — Both Screens</string>
+    <string name="sc_quit_top">Quit — Top Screen</string>
+    <string name="sc_quit_single">Quit Game</string>
+    <string name="sc_quit_bottom">Quit — Bottom Screen</string>
+    <string name="sc_quit_both">Quit — Both Screens</string>
+
+    <!-- MainActivity Toasts & Feedback -->
+    <string name="setup_success">Permissions and accessibility service enabled!</string>
+    <string name="setup_unavailable">Automatic setup is unavailable on this device.</string>
+    <string name="toast_enable_overlay_first">Enable the Aegis Accessibility Service or Overlay permission first.</string>
+
+    <!-- Screenshots -->
+    <string name="shot_saved">Screenshot saved</string>
+    <string name="shot_saved_bottom">Screenshot saved (Bottom screen)</string>
+    <string name="shot_failed">Failed to save screenshot</string>
+    <string name="shot_failed_bottom">Screenshot failed (Bottom screen)</string>
+    <string name="shot_unavailable">Capture unavailable (enable Aegis Accessibility Service)</string>
+
+    <!-- Music Controller -->
+    <string name="music_queue_title">Queue</string>
+    <plurals name="music_queue_track_count">
+        <item quantity="one">%d active track</item>
+        <item quantity="other">%d active tracks</item>
+    </plurals>
+    <string name="music_track_fallback">Track %d</string>
+    <string name="music_library_default_title">Square Library</string>
+    <string name="music_error_connect">Cannot connect to Square</string>
+    <string name="music_error_library_unavailable">Square library unavailable</string>
+    <string name="music_error_root_unavailable">Root folder unavailable (code %d)</string>
+    <string name="music_error_library_read">Error reading library</string>
+    <string name="music_error_folder_load">Error loading folder</string>
+    <string name="music_error_content_unavailable">Content unavailable (code %d)</string>
+    <string name="music_error_folder_unreadable">Unable to load this folder</string>
+    <string name="music_error_play_item">Unable to play “%s”</string>
+
+    <!-- Overlay HUD Messages -->
+    <string name="hud_bottom_unavailable">Bottom screen unavailable</string>
+    <string name="hud_screens_swapped">Displays swapped</string>
+    <string name="hud_focus_top">Focus: Top Screen</string>
+    <string name="hud_focus_bottom">Focus: Bottom Screen</string>
+    <string name="hud_focus_unavailable">Unable to switch focus</string>
+    <string name="hud_recents_unavailable">Android Recents unavailable</string>
+    <string name="hud_no_music_app">Square is not installed</string>
+    <string name="hud_music_toggle">Play / Pause</string>
+    <string name="hud_home_top">Home (Top screen)</string>
+    <string name="hud_home_bottom">Home (Bottom screen)</string>
+    <string name="hud_home_both">Home (Both screens)</string>
+    <string name="hud_quit_top">Closed (Top screen)</string>
+    <string name="hud_quit_bottom">Closed (Bottom screen)</string>
+    <string name="hud_quit_both">Closed (Both screens)</string>
+    <string name="hud_no_app_to_close">No app to close</string>
+
+    <!-- Settings Screen Tabs & Header -->
+    <string name="settings_tab_general">General</string>
+    <string name="settings_tab_controls">Controls</string>
+    <string name="settings_tab_shortcuts">Shortcuts</string>
+    <string name="settings_tab_appearance">Appearance</string>
+    <string name="settings_test_button">Test</string>
+    <string name="settings_legend_slider">◀ ▶ Adjust slider • %1$s / %2$s Done</string>
+    <string name="settings_legend_shortcuts">L1/R1 Tabs • ▲▼◀▶ Navigate • %1$s Edit • X Toggle • Y Test</string>
+    <string name="settings_legend_slider_hint">L1/R1 Tabs • ▲▼◀▶ Navigate • %1$s Edit slider • Y Test</string>
+    <string name="settings_legend_default">L1/R1 Tabs • ▲▼◀▶ Navigate • %1$s Select • Y Test • %2$s Back</string>
+
+    <!-- Settings: General Tab -->
+    <string name="settings_gen_integration_title">Integration &amp; Permissions</string>
+    <string name="settings_status_pserver">System service (PServerBinder)</string>
+    <string name="settings_status_home_hook">Home button hook</string>
+    <string name="settings_status_home_connecting">Installed (connecting…)</string>
+    <string name="settings_status_a11y">Aegis Accessibility Service</string>
+    <string name="settings_status_overlay">Display over apps (Overlay)</string>
+    <string name="settings_status_write_settings">System brightness (WRITE_SETTINGS)</string>
+    <string name="settings_status_battery">Battery exemption (background)</string>
+    <string name="settings_status_files">Files &amp; library access</string>
+    <string name="settings_btn_auto_setup">1-Click Setup</string>
+    <string name="settings_btn_a11y">Accessibility</string>
+    <string name="settings_btn_overlay">Overlay</string>
+    <string name="settings_btn_write">Settings</string>
+    <string name="settings_btn_files">Files</string>
+    <string name="settings_btn_battery_ok">Battery (Exempt ✓)</string>
+    <string name="settings_btn_battery_req">Exclude from battery optimization</string>
+    <string name="settings_gen_experience_title">Experience &amp; Confirmations</string>
+    <string name="settings_dual_screen_title">Dual-screen overlay</string>
+    <string name="settings_dual_screen_sub">Game showcase on top • Touch &amp; controller hub on bottom</string>
+    <string name="settings_confirm_home_title">Confirm returning home</string>
+    <string name="settings_confirm_home_sub">Ask before returning to home from the overlay</string>
+    <string name="settings_confirm_quit_title">Confirm closing game</string>
+    <string name="settings_confirm_quit_sub">Ask before force-closing an application</string>
+    <string name="settings_replay_guide">Replay setup guide</string>
+
+    <!-- Settings: Controls Tab -->
+    <string name="settings_ctl_home_title">Home Button &amp; Controller</string>
+    <string name="settings_ctl_launcher_title">Enable on home screen too</string>
+    <string name="settings_ctl_launcher_sub">Turn off if you prefer normal Home on the launcher</string>
+    <string name="settings_ctl_tcc_title">Listen to dedicated hardware button</string>
+    <string name="settings_ctl_tcc_sub">Opens Aegis with the lower shell button</string>
+    <string name="settings_ctl_swap_ab_title">Swap A / B (Nintendo layout)</string>
+    <string name="settings_ctl_swap_ab_sub">B confirms • A resumes / closes overlay</string>
+    <string name="settings_ctl_pairs_title">Button Pairs &amp; Adjustment Step</string>
+    <string name="settings_ctl_step_label">Adjustment step (Volume &amp; Brightness)</string>
+    <string name="settings_ctl_pairs_label">Overlay button pair assignments</string>
+
+    <!-- Settings: Shortcuts Tab -->
+    <string name="settings_sc_title">Direct In-Game Shortcuts (No Overlay)</string>
+    <string name="settings_sc_master_title">Enable in-game shortcuts</string>
+    <string name="settings_sc_master_sub">Hold Home (left thumb) or Back (right thumb) + a button without opening the overlay — 100% without Shizuku or ADB.</string>
+    <string name="settings_sc_a11y_banner">Aegis Accessibility Service is off: enable it to intercept Back and controller shortcuts in game.</string>
+    <string name="settings_sc_ignored_title">Ignored apps for shortcuts</string>
+    <string name="settings_sc_ignored_none">No ignored apps — e.g. Moonlight, Chiaki, emulators</string>
+    <plurals name="settings_sc_ignored_count">
+        <item quantity="one">%d ignored app (shortcuts paused inside this app)</item>
+        <item quantity="other">%d ignored apps (shortcuts paused inside these apps)</item>
+    </plurals>
+    <string name="settings_sc_ignored_manage_count">%d • Manage</string>
+    <string name="settings_sc_hint">Tap a shortcut to change its buttons or toggle it individually.</string>
+
+    <!-- Shortcut Editor & Ignored Apps Dialogs -->
+    <string name="dialog_sc_modifier">Modifier button (held)</string>
+    <string name="dialog_sc_trigger">Button or combo</string>
+    <string name="dialog_sc_conflict">Conflict: already used by “%s”</string>
+    <string name="dialog_ignored_title">Ignored Apps</string>
+    <string name="dialog_ignored_sub">Home/Back shortcuts are suspended while checked apps are active.</string>
+    <string name="dialog_ignored_loading">Loading applications…</string>
+    <string name="dialog_ignored_legend">▲▼ Navigate • %1$s Toggle • %2$s Close</string>
+
+    <!-- Settings: Appearance Tab -->
+    <string name="settings_app_theme_title">Theme &amp; Accent Color</string>
+    <string name="settings_app_blur_title">Blur &amp; Dimming</string>
+    <string name="settings_app_blur_label">Blur intensity</string>
+    <string name="settings_app_dim_label">Background dimming</string>
+    <string name="settings_slider_edit_hint">%s • Edit</string>
+    <string name="settings_app_sfx_title">Sound Effects</string>
+    <string name="settings_app_sfx_toggle">Interface sounds</string>
+    <string name="settings_app_sfx_sub">Play subtle feedback when navigating</string>
+    <string name="settings_app_sfx_pack">Active sound pack</string>
+    <string name="settings_app_sfx_test">Test sounds</string>
+
+    <!-- Walkthrough -->
+    <string name="wt_skip">Skip</string>
+    <string name="wt_prev">Previous</string>
+    <string name="wt_next">Next</string>
+    <string name="wt_start">Get Started</string>
+    <string name="wt_step_hint">Step %1$d of %2$d • L1/R1 Steps • ▲▼◀▶ Navigate • %3$s Select</string>
+    <string name="wt_welcome_title">Welcome to Aegis</string>
+    <string name="wt_welcome_sub">The console-style quick overlay and controller shortcuts for your handheld.</string>
+    <string name="wt_feat_dual_title">Dual Screen</string>
+    <string name="wt_feat_dual_desc">Showcase your active game on top with a full touch &amp; controller hub below.</string>
+    <string name="wt_feat_single_title">Instant Overlay</string>
+    <string name="wt_feat_single_desc">Access audio, brightness, captures, music, and recent games in one press.</string>
+    <string name="wt_feat_noshizuku_title">No Shizuku</string>
+    <string name="wt_feat_noshizuku_desc">Volume, brightness, captures, and tasks controlled natively without ADB.</string>
+    <string name="wt_feat_music_title">Built-in Music</string>
+    <string name="wt_feat_music_desc">Control your playlists and playback queue without leaving your game.</string>
+    <string name="wt_perms_title">Quick Setup</string>
+    <string name="wt_perms_sub">One tap enables permissions and the Aegis Accessibility Service — no ADB or Shizuku needed.</string>
+    <string name="wt_perm_battery_btn">Battery</string>
+    <string name="wt_status_pserver">Built-in system service</string>
+    <string name="wt_status_overlay">Overlay permission</string>
+    <string name="wt_status_brightness">System brightness</string>
+    <string name="wt_status_battery">Battery exemption</string>
+    <string name="wt_shortcuts_title">Controls &amp; In-Game Shortcuts</string>
+    <string name="wt_shortcuts_sub">Hold Home (left) or Back (right) without interfering with your game. Everything is optional and customizable.</string>
+    <string name="wt_shortcuts_left_header">Left thumb • Home</string>
+    <string name="wt_shortcuts_right_header">Right thumb • Back</string>
+    <string name="wt_cheat_home_tap">Home (short press)</string>
+    <string name="wt_cheat_open_aegis">Open Aegis</string>
+    <string name="wt_cheat_home_vol">Home + L1 / R1</string>
+    <string name="wt_cheat_vol">Volume − / +</string>
+    <string name="wt_cheat_home_bright">Home + L2 / R2</string>
+    <string name="wt_cheat_bright">Brightness − / +</string>
+    <string name="wt_cheat_home_shot_top">Home + L1 + R1</string>
+    <string name="wt_cheat_shot_top">Top Capture</string>
+    <string name="wt_cheat_home_shot_bot">Home + L2 + R2</string>
+    <string name="wt_cheat_shot_bot">Bottom Capture</string>
+    <string name="wt_cheat_home_focus">Home + Start</string>
+    <string name="wt_cheat_focus">Switch Focus</string>
+    <string name="wt_cheat_back_tap">Back (short press)</string>
+    <string name="wt_cheat_back_normal">Normal Back</string>
+    <string name="wt_cheat_back_swap">Back + L3</string>
+    <string name="wt_cheat_swap">Swap Screens</string>
+    <string name="wt_cheat_back_home">Back + ▲ / ▼</string>
+    <string name="wt_cheat_home_tb">Home Top / Bottom</string>
+    <string name="wt_cheat_back_quit">Back + ◀ / ▶</string>
+    <string name="wt_cheat_quit_tb">Quit Top / Bottom</string>
+    <string name="wt_cheat_home_both">Home + Y / X</string>
+    <string name="wt_cheat_both">Home / Quit (2)</string>
+    <string name="wt_cheat_home_music">Home + A / R3</string>
+    <string name="wt_cheat_music_recents">Music / Recents</string>
+    <string name="wt_style_title">Customize Your Style</string>
+    <string name="wt_style_sub">Pick any theme and accent color now — fine-tune everything anytime in Aegis.</string>
+    <string name="wt_test_overlay">Test overlay</string>
+    <string name="wt_swap_ab_nintendo">B confirms • A back</string>
+    <string name="wt_swap_ab_xbox">A confirms • B back (Xbox)</string>
+
+    <!-- Overlay Main & Tabs -->
+    <string name="ov_in_game">In game</string>
+    <string name="ov_tab_now">Now</string>
+    <string name="ov_tab_shortcuts">Shortcuts</string>
+    <string name="ov_tab_tasks">Tasks</string>
+    <string name="ov_tab_music">Music</string>
+    <string name="ov_action_swap">Swap</string>
+    <string name="ov_action_capture">Capture</string>
+    <string name="ov_action_recents">Recents</string>
+    <string name="ov_action_home_quit">Home / Quit</string>
+    <string name="ov_hold_quit">Hold to quit</string>
+    <string name="ov_release_quit">Release to quit</string>
+    <string name="ov_session_time">Session</string>
+    <string name="ov_total_time">Total</string>
+    <string name="ov_top_screen">Top Screen</string>
+    <string name="ov_bottom_screen">Bottom Screen</string>
+    <string name="ov_both_screens">Both Screens</string>
+    <string name="ov_top_short">Top</string>
+    <string name="ov_bottom_short">Bottom</string>
+
+    <!-- Exit Confirmation Modal -->
+    <string name="exit_quit_top_title">Quit %s?</string>
+    <string name="exit_quit_top_generic">Quit the top screen?</string>
+    <string name="exit_quit_bot_title">Quit %s?</string>
+    <string name="exit_quit_bot_generic">Quit the bottom screen?</string>
+    <string name="exit_quit_both_title">Quit both screens?</string>
+    <string name="exit_home_top_title">Go Home on top screen?</string>
+    <string name="exit_home_bot_title">Go Home on bottom screen?</string>
+    <string name="exit_home_both_title">Go Home on both screens?</string>
+    <string name="exit_no_app_bottom">No app open on the bottom screen.</string>
+    <string name="exit_no_app_top">No app open on the top screen.</string>
+    <string name="exit_no_app_both">No open app to close.</string>
+    <string name="exit_desc_quit_both_named">Full close: %s.</string>
+    <string name="exit_desc_quit_both">Active apps will be closed.</string>
+    <string name="exit_desc_quit_single">The app will be closed and unsaved progress will be lost.</string>
+    <string name="exit_desc_home_bottom">Only the bottom screen will return home.</string>
+    <string name="exit_desc_home_both">Both screens will return home.</string>
+    <string name="exit_desc_home_top">Your game will remain running in the background.</string>
+    <string name="exit_scope_hint">▲ ◀▶ or X: choose screen</string>
+    <string name="exit_btn_quit">Quit (%s)</string>
+    <string name="exit_btn_confirm">Confirm (%s)</string>
+    <string name="exit_btn_cancel">Cancel (%s)</string>
+
+    <!-- Detailed Quick Settings Modal -->
+    <string name="qs_title_compact">Quick Settings</string>
+    <string name="qs_title_full">Quick Settings • Displays &amp; Audio</string>
+    <string name="qs_hint_edit_compact">◀ ▶ Adjust • %1$s / %2$s Done</string>
+    <string name="qs_hint_edit_full">◀ ▶ Adjust slider • %1$s / %2$s Done • X Close</string>
+    <string name="qs_hint_compact">▲▼◀▶ • %1$s Adjust • %2$s/X Close</string>
+    <string name="qs_hint_full">▲▼◀▶ Navigate • %1$s Adjust / Toggle • Y Sync • %2$s / X Close</string>
+    <string name="qs_close_full">Close (%s / X)</string>
+    <string name="qs_capture_bottom">Capture Bottom</string>
+    <string name="qs_bright_top">Top Screen</string>
+    <string name="qs_bright_single">Brightness</string>
+    <string name="qs_bright_bottom">Bottom Screen</string>
+    <string name="qs_refresh_compact">Refresh Rate</string>
+    <string name="qs_refresh_full">Screen Refresh Rate</string>
+    <string name="qs_night_compact">Night Mode</string>
+    <string name="qs_night_full">Night Mode (Warm filter)</string>
+    <string name="qs_led">Joystick LEDs</string>
+    <string name="qs_vol_single">Media Volume</string>
+    <string name="qs_vol_top_compact">Top Vol.</string>
+    <string name="qs_vol_top_full">Top Screen Volume</string>
+    <string name="qs_vol_bot_compact">Bottom Vol.</string>
+    <string name="qs_vol_bot_full">Bottom Screen Volume</string>
+    <string name="qs_notif_compact">Notifications</string>
+    <string name="qs_notif_full">Notification Volume</string>
+    <string name="qs_haptics_compact">Haptics</string>
+    <string name="qs_haptics_full">System Haptics</string>
+    <string name="qs_open_app_compact">Aegis Settings</string>
+    <string name="qs_open_app_full">Aegis Settings (Keys &amp; Themes)</string>
+
+    <!-- Overlay Tabs: Quick Launch & Task Manager -->
+    <string name="tab_app_shortcuts">App Shortcuts</string>
+    <string name="tab_app_shortcuts_dual">A: Top • Y / ▼ Bottom</string>
+    <string name="tab_app_shortcuts_single">A: Open</string>
+    <string name="tab_move_other_screen">Move to other screen</string>
+
+    <!-- Dual-Screen Bottom Hub -->
+    <string name="hub_capture_top">Top Capture</string>
+    <string name="hub_capture_bottom">Bottom Capture</string>
+    <string name="hub_swap_screens">Swap Screens</string>
+    <string name="hub_recents">Recents</string>
+    <string name="hub_global_volume">Global Volume</string>
+    <string name="hub_global_brightness">Global Brightness</string>
+    <string name="hub_hold_to_quit">Hold to quit</string>
+    <string name="hub_quitting">Quitting…</string>
+    <string name="hub_hint_slider">◀ ▶ Adjust slider • %1$s / %2$s Done</string>
+    <string name="hub_hint_now">▲▼◀▶ Navigate • %1$s Select • Y Home/Quit • %2$s Close</string>
+    <string name="hub_hint_music">▲▼◀▶ Navigate • %1$s Select • X Play • Y Square • %2$s Back</string>
+    <string name="hub_hint_shortcuts">▲▼◀▶ Navigate • %1$s Top • Y Bottom • X Manage</string>
+    <string name="hub_hint_tasks">▲▼◀▶ Navigate • %1$s Focus • Y Move • X Close</string>
+    <string name="hub_launch">Launch</string>
+    <string name="hub_ram_free">%1$s / %2$s (%3$d%% free)</string>
+    <string name="hub_task_footer">%s Focus  •  Y Move to other screen  •  X Close</string>
+    <string name="hub_label_screen">Screen</string>
+    <string name="hub_label_ram">RAM</string>
+
+    <!-- Music Overlay -->
+    <string name="music_up_next">Up next: %s</string>
+    <string name="music_selected">Selected: %s</string>
+    <string name="music_shuffle">Shuffle</string>
+    <string name="music_play_all">Play all</string>
+    <string name="music_loading_square">Loading Square…</string>
+    <string name="music_loading_player">Loading %s…</string>
+    <string name="music_refresh">Refresh</string>
+    <string name="music_open_square">Open Square</string>
+    <string name="music_open_player">Open %s</string>
+    <string name="music_no_player_detected">No compatible music player detected.\nPlay audio in Spotify, YouTube Music, VLC, or Square.</string>
+    <string name="music_no_folder_exposed">No folders exposed by %s yet.\nOpen the app to start your library.</string>
+    <string name="music_system_session_hint">Active system media session — controlling %s.</string>
+    <string name="music_error_connect_player">Cannot connect to %s</string>
+    <string name="media_listener_label">Aegis Media Access</string>
+    <string name="settings_status_media_access">Universal media access</string>
+    <string name="settings_btn_media">Media Access</string>
+    <string name="settings_btn_battery_short">Battery</string>
+    <string name="settings_music_source_label">Music source</string>
+    <string name="settings_music_source_auto">Auto</string>
+    <string name="hub_hint_music_player">▲▼◀▶ Navigate • %1$s Select • X Play • Y Player • %2$s Back</string>
+</resources>
