@@ -2,6 +2,10 @@
 
 A console-style quick overlay and dual-thumb controller shortcut utility for Android handhelds (Android 12+).
 
+<p align="center">
+  <img src="docs/media/aegis-demo.gif" alt="Aegis Dual-Screen Overlay Demo" width="520" />
+</p>
+
 > **A quick note on how this started:** Aegis was never originally meant to be published. I built it purely for myself to make my own handheld feel more like a modern home console without relying on Shizuku or ADB. After using it every day, I figured others might enjoy it too — so **v1.0.0** is an initial public release to see if the project clicks with the community and to gather feedback, bug reports, and requests for other devices and frontends.
 
 > **Transparency — 100% AI-built:** This application was written **100% by AI** under my direction and tested on my own hardware. Please take that for what it implies: the codebase may contain rough edges, unconventional architecture, or subtle bugs — especially on devices, firmwares, or Android versions I haven't been able to test. Use it at your own discretion, feel free to review the source code, and bug reports or PRs from human developers are very welcome.
