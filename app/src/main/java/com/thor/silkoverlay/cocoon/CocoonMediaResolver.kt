@@ -20,23 +20,44 @@ class CocoonMediaResolver(
 ) {
     @Volatile
     private var cocoonRoot: File = initialRoot
+    @Volatile
+    private var frontendType: FrontendType = FrontendType.COCOON
     private val validExtensions = setOf("png", "webp", "jpg", "jpeg")
 
     private var cachedIndex: Map<String, Map<String, List<File>>> = emptyMap()
+    private var cachedIisuIndex: IisuMediaIndex.Index? = null
     private var lastIndexTimeMs: Long = 0L
     private var lastRootModified: Long = -1L
 
     private fun mediaRoot(): File = File(cocoonRoot, "downloaded_media")
 
+    fun getFrontendType(): FrontendType = frontendType
+
     @Synchronized
-    fun setCocoonRoot(path: String?) {
-        val next = if (!path.isNullOrBlank()) File(path.trim()) else defaultCocoonRoot()
-        if (next.path != cocoonRoot.path) {
+    fun configureFrontend(type: FrontendType, customPath: String?) {
+        val next = when {
+            !customPath.isNullOrBlank() -> File(customPath.trim())
+            type == FrontendType.NONE -> defaultCocoonRoot()
+            else -> File(
+                defaultFolderForFrontend(
+                    type,
+                    Environment.getExternalStorageDirectory().absolutePath
+                )
+            )
+        }
+        if (frontendType != type || next.path != cocoonRoot.path) {
+            frontendType = type
             cocoonRoot = next
             cachedIndex = emptyMap()
+            cachedIisuIndex = null
             lastIndexTimeMs = 0L
             lastRootModified = -1L
         }
+    }
+
+    @Synchronized
+    fun setCocoonRoot(path: String?) {
+        configureFrontend(frontendType, path)
     }
 
     fun hasReadableCocoonFolder(): Boolean {
@@ -49,10 +70,35 @@ class CocoonMediaResolver(
 
     fun hasValidCocoonContent(): Boolean {
         return try {
-            hasReadableCocoonFolder() && (mediaRoot().isDirectory || getLaunchDebugLogFile().isFile)
+            when (frontendType) {
+                FrontendType.NONE -> true
+                FrontendType.COCOON -> hasReadableCocoonFolder() && (mediaRoot().isDirectory || getLaunchDebugLogFile().isFile)
+                FrontendType.ES_DE -> hasReadableCocoonFolder() &&
+                    (File(cocoonRoot, "downloaded_media").isDirectory || File(cocoonRoot, "gamelists").isDirectory)
+                FrontendType.IISU -> hasReadableCocoonFolder() &&
+                    (File(cocoonRoot, "assets/media").isDirectory || File(cocoonRoot, "assets").isDirectory)
+            }
         } catch (_: Throwable) {
             false
         }
+    }
+
+    fun loadEsDeRecentGames(maxItems: Int = 18): List<EsDeGameEntry> {
+        if (frontendType != FrontendType.ES_DE) return emptyList()
+        val gamelistsDir = File(cocoonRoot, "gamelists")
+        if (!gamelistsDir.isDirectory || !gamelistsDir.canRead()) return emptyList()
+        val all = mutableListOf<EsDeGameEntry>()
+        val sysDirs = gamelistsDir.listFiles { f -> f.isDirectory } ?: return emptyList()
+        for (sysDir in sysDirs) {
+            val xmlFile = File(sysDir, "gamelist.xml")
+            if (!xmlFile.isFile || !xmlFile.canRead()) continue
+            try {
+                val parsed = EsDeGamelistParser.parseGamelistXml(xmlFile.readText(), sysDir.name)
+                all.addAll(parsed.filter { it.lastPlayedMs > 0L })
+            } catch (_: Throwable) {
+            }
+        }
+        return all.sortedByDescending { it.lastPlayedMs }.take(maxItems)
     }
 
     fun getLaunchDebugLogFile(): File = File(cocoonRoot, "launch_debug.log")
@@ -115,6 +161,114 @@ class CocoonMediaResolver(
     }
 
     fun resolveMedia(
+        platformSlug: String?,
+        romStem: String?,
+        gameTitle: String?,
+        packageName: String?,
+        pinnedStem: String? = null
+    ): CocoonMediaPaths {
+        return when (frontendType) {
+            FrontendType.NONE -> CocoonMediaPaths()
+            FrontendType.IISU -> resolveIisuMedia(platformSlug, romStem, gameTitle, packageName)
+            FrontendType.ES_DE -> resolveEsDeMedia(platformSlug, romStem, gameTitle, packageName)
+            FrontendType.COCOON -> resolveCocoonMedia(platformSlug, romStem, gameTitle, packageName, pinnedStem)
+        }
+    }
+
+    @Synchronized
+    private fun getOrBuildIisuIndex(): IisuMediaIndex.Index {
+        val now = SystemClock.uptimeMillis()
+        val modified = cocoonRoot.lastModified()
+        val existing = cachedIisuIndex
+        if (existing != null && now - lastIndexTimeMs < INDEX_TTL_MS && modified == lastRootModified) {
+            return existing
+        }
+        val built = IisuMediaIndex.build(cocoonRoot)
+        cachedIisuIndex = built
+        lastIndexTimeMs = now
+        lastRootModified = modified
+        return built
+    }
+
+    private fun resolveIisuMedia(
+        platformSlug: String?,
+        romStem: String?,
+        gameTitle: String?,
+        packageName: String?
+    ): CocoonMediaPaths {
+        val idx = getOrBuildIisuIndex()
+        if (!packageName.isNullOrBlank()) {
+            idx.appsByPackage[packageName.lowercase(Locale.ROOT)]?.let { bundle ->
+                return CocoonMediaPaths(
+                    heroFile = bundle.heroFile,
+                    logoFile = bundle.logoFile,
+                    iconFile = bundle.iconFile,
+                    matchedPlatform = bundle.platform ?: "android_app"
+                )
+            }
+        }
+        val slug = CocoonPlatformNames.normalizeSlug(platformSlug)
+        val candidates = buildCandidateKeys(romStem, gameTitle, packageName, null)
+        for (key in candidates) {
+            if (slug != null) {
+                idx.romsByStem["$slug::$key"]?.let { bundle ->
+                    return CocoonMediaPaths(bundle.heroFile, bundle.logoFile, bundle.iconFile, bundle.platform ?: slug)
+                }
+            }
+            idx.romsByStem[key]?.let { bundle ->
+                return CocoonMediaPaths(bundle.heroFile, bundle.logoFile, bundle.iconFile, bundle.platform)
+            }
+        }
+        val strippedCandidates = candidates.map { stripRegionTags(it) }.filter { it.length >= 3 }
+        for (sKey in strippedCandidates) {
+            val match = idx.romsByStem.entries.firstOrNull { (k, _) ->
+                val stemPart = k.substringAfter("::")
+                stripRegionTags(stemPart) == sKey
+            }?.value
+            if (match != null) {
+                return CocoonMediaPaths(match.heroFile, match.logoFile, match.iconFile, match.platform)
+            }
+        }
+        return CocoonMediaPaths()
+    }
+
+    private fun resolveEsDeMedia(
+        platformSlug: String?,
+        romStem: String?,
+        gameTitle: String?,
+        packageName: String?
+    ): CocoonMediaPaths {
+        val index = getOrBuildIndex()
+        if (index.isEmpty()) return CocoonMediaPaths()
+        val orderedPlatforms = buildCandidatePlatforms(platformSlug, index.keys)
+        val candidateKeys = buildCandidateKeys(romStem, gameTitle, packageName, null)
+        if (candidateKeys.isEmpty()) return CocoonMediaPaths()
+
+        val heroMatch = findFirstMatch(
+            index, orderedPlatforms, candidateKeys,
+            listOf("fanart", "miximages", "screenshots", "titlescreens"),
+            allowBarePinnedPrefix = false
+        )
+        val logoMatch = findFirstMatch(
+            index, orderedPlatforms, candidateKeys,
+            listOf("marquees"),
+            allowBarePinnedPrefix = false
+        )
+        val iconMatch = findFirstMatch(
+            index, orderedPlatforms, candidateKeys,
+            listOf("covers", "miximages", "screenshots"),
+            allowBarePinnedPrefix = false
+        )
+        val matchedPlatform = heroMatch?.first ?: logoMatch?.first ?: iconMatch?.first
+        return CocoonMediaPaths(
+            heroFile = heroMatch?.second,
+            logoFile = logoMatch?.second,
+            iconFile = iconMatch?.second,
+            matchedPlatform = matchedPlatform
+        )
+    }
+
+    private fun resolveCocoonMedia(
         platformSlug: String?,
         romStem: String?,
         gameTitle: String?,

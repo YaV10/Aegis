@@ -61,8 +61,36 @@ object MusicPlayerDiscovery {
         "org.oxycblt.auxio" // Auxio
     )
 
+    private val CLOSED_BROWSE_PACKAGES = setOf(
+        "com.spotify.music",
+        "com.google.android.apps.youtube.music",
+        "com.apple.android.music",
+        "com.aspiro.tidal",
+        "deezer.android.app",
+        "com.amazon.mp3",
+        "com.soundcloud.android"
+    )
+
+    private val OPEN_LIBRARY_PACKAGES = setOf(
+        SquareMusicController.SQUARE_PACKAGE,
+        "com.maxmpz.audioplayer", // Poweramp
+        "app.symfonik.music.player", // Symfonium
+        "in.krosbits.musicolet", // Musicolet
+        "tv.plex.labs.plexamp", // Plexamp
+        "org.videolan.vlc", // VLC
+        "com.dd3boh.outertune", // OuterTune
+        "com.metrolist.music", // Metrolist
+        "com.maxrave.simpmusic", // SimpMusic
+        "org.oxycblt.auxio" // Auxio
+    )
+
     fun isExcludedPackage(packageName: String): Boolean =
         packageName.isBlank() || packageName in EXCLUDED_PACKAGES
+
+    fun supportsThirdPartyBrowse(player: DiscoveredMusicPlayer): Boolean {
+        if (player.packageName in CLOSED_BROWSE_PACKAGES) return false
+        return player.packageName in OPEN_LIBRARY_PACKAGES || player.isMedia3Library
+    }
 
     fun priorityFor(packageName: String, isMedia3Library: Boolean): Int = when {
         packageName == SquareMusicController.SQUARE_PACKAGE -> 100

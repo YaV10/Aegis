@@ -204,6 +204,33 @@ class RecentGamesAndAppsRepository(
             )
         }
 
+        // 1b. ES-DE gamelist recents (when ES-DE frontend is active)
+        if (mediaResolver.getFrontendType() == FrontendType.ES_DE) {
+            val esDeRecents = mediaResolver.loadEsDeRecentGames(maxItems)
+            for (entry in esDeRecents) {
+                val gameKey = "esde:${entry.systemSlug}:${entry.romStem.lowercase(Locale.ROOT)}"
+                if (gameKey in itemsByKey) continue
+                val media = mediaResolver.resolveMedia(
+                    platformSlug = entry.systemSlug,
+                    romStem = entry.romStem,
+                    gameTitle = entry.title,
+                    packageName = null
+                )
+                val totalMs = maxOf(entry.playtimeMs, playtimeTracker.getLedgerTotalMs(gameKey))
+                itemsByKey[gameKey] = RecentGameUiItem(
+                    gameKey = gameKey,
+                    title = entry.title,
+                    subtitle = "ES-DE",
+                    platformBadge = CocoonPlatformNames.prettyName(entry.systemSlug),
+                    lastPlayedMs = entry.lastPlayedMs,
+                    totalPlaytimeMs = totalMs,
+                    media = media,
+                    fallbackPackage = "org.es_de.frontend",
+                    launchSpec = GameLaunchSpec.AndroidPackage("org.es_de.frontend")
+                )
+            }
+        }
+
         // 2. Shortcut games (Switch / Switch 2 / Wii / PS Vita — catalog + dynamic recent-* + UsageEvents + persisted)
         val catalog = playtimeTracker.getShortcutCatalog(allowPrivilegedIpc)
             .filter { CocoonShortcutParser.isLikelyGameShortcut(it, allPinnedStemsLower) }

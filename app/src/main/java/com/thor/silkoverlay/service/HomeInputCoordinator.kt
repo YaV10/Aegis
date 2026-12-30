@@ -58,23 +58,22 @@ class HomeInputCoordinator(
         modeProvider = { preferences.config.value.activationMode },
         isOverlayOpen = { overlayManager.isShowing },
         shouldInterceptNow = {
-            preferences.config.value.interceptOnLauncher ||
-                !ForegroundAppTracker.isCurrentlyOnLauncher(appContext)
+            preferences.config.value.overlayEnabled &&
+                (preferences.config.value.interceptOnLauncher ||
+                    !ForegroundAppTracker.isCurrentlyOnLauncher(appContext))
         },
         onToggleOverlay = {
             mainHandler.post {
+                if (!preferences.config.value.overlayEnabled) {
+                    passThroughHome()
+                    return@post
+                }
                 performLightHaptic()
                 toggleOverlay()
             }
         },
         onPassThroughHome = {
-            mainHandler.post {
-                val svc = accessibilityServiceRef
-                if (svc != null && svc.performHomeAction()) {
-                    return@post
-                }
-                AppCloser.goToHomeLauncher(appContext)
-            }
+            mainHandler.post { passThroughHome() }
         },
         onEmergencyHide = {
             mainHandler.post {
@@ -135,6 +134,10 @@ class HomeInputCoordinator(
         },
         onHomeQuickTapOpenOverlay = {
             mainHandler.post {
+                if (!preferences.config.value.overlayEnabled) {
+                    passThroughHome()
+                    return@post
+                }
                 performLightHaptic()
                 toggleOverlay()
             }
@@ -229,16 +232,23 @@ class HomeInputCoordinator(
     }
 
     fun onGuideKeyPressed() {
+        if (!preferences.config.value.overlayEnabled) return
         performLightHaptic()
         toggleOverlay()
     }
 
     fun onTccButtonEvent(isDown: Boolean, isLongPress: Boolean) {
-        if (!preferences.config.value.listenAynTccButton) return
+        if (!preferences.config.value.overlayEnabled || !preferences.config.value.listenAynTccButton) return
         if (!isDown && !isLongPress) {
             performLightHaptic()
             toggleOverlay()
         }
+    }
+
+    private fun passThroughHome() {
+        val svc = accessibilityServiceRef
+        if (svc != null && svc.performHomeAction()) return
+        AppCloser.goToHomeLauncher(appContext)
     }
 
     fun toggleOverlay() {

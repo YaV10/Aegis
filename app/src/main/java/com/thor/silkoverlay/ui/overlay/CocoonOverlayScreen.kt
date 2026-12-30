@@ -65,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
@@ -243,35 +244,45 @@ fun CocoonOverlayScreen(
     onMusicRefreshLibrary: () -> Unit = {}
 ) {
     val enterAnim = remember { Animatable(0f) }
-    LaunchedEffect(state.isClosing) {
-        if (state.isClosing) {
-            enterAnim.animateTo(0f, tween(130, easing = FastOutSlowInEasing))
-        } else {
-            enterAnim.animateTo(1f, tween(190, easing = FastOutSlowInEasing))
-        }
+    LaunchedEffect(state.isClosing, state.config.animationSpeed) {
+        val dur = if (state.isClosing) state.config.animationSpeed.exitMs else state.config.animationSpeed.enterMs
+        val target = if (state.isClosing) 0f else 1f
+        if (dur <= 0) enterAnim.snapTo(target)
+        else enterAnim.animateTo(target, tween(dur, easing = FastOutSlowInEasing))
     }
 
     CocoonThemeProvider(
         themeMode = state.config.themeMode,
         accentPalette = state.config.accentPalette,
         dimPercent = state.config.dimPercent,
-        dynamicAccent = state.dynamicAccent
+        dynamicAccent = state.dynamicAccent,
+        customAccentHex = state.config.customAccentHex,
+        surfaceMaterial = state.config.surfaceMaterial,
+        rimHighlightPercent = state.config.rimHighlightPercent,
+        focusCursorStyle = state.config.focusCursorStyle,
+        cursorThicknessPercent = state.config.cursorThicknessPercent,
+        cornerStyle = state.config.cornerStyle
     ) {
         val palette = CocoonTheme.palette
         val progress = enterAnim.value
         val bgInteraction = remember { MutableInteractionSource() }
         val meta = state.gameMeta
+        val backdropMode = state.config.backdropMode
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .alpha(progress)
                 .background(
-                    Brush.verticalGradient(
-                        0f to palette.backdropTop.copy(alpha = (palette.backdropTop.alpha * 0.72f).coerceIn(0.28f, 0.72f)),
-                        0.55f to palette.backdropTop.copy(alpha = (palette.backdropTop.alpha * 0.85f).coerceIn(0.38f, 0.82f)),
-                        1f to palette.backdropBottom
-                    )
+                    when (backdropMode) {
+                        com.thor.silkoverlay.system.OverlayBackdropMode.OLED_BLACK ->
+                            Brush.verticalGradient(listOf(Color.Black, Color.Black))
+                        else -> Brush.verticalGradient(
+                            0f to palette.backdropTop.copy(alpha = (palette.backdropTop.alpha * 0.72f).coerceIn(0.28f, 0.72f)),
+                            0.55f to palette.backdropTop.copy(alpha = (palette.backdropTop.alpha * 0.85f).coerceIn(0.38f, 0.82f)),
+                            1f to palette.backdropBottom
+                        )
+                    }
                 )
                 .clickable(
                     interactionSource = bgInteraction,
@@ -279,6 +290,19 @@ fun CocoonOverlayScreen(
                     onClick = onResume
                 )
         ) {
+            if (backdropMode == com.thor.silkoverlay.system.OverlayBackdropMode.GAME_HERO && state.heroBitmap != null) {
+                Image(
+                    bitmap = state.heroBitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().blur(22.dp).alpha(0.55f)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = (state.config.dimPercent / 100f).coerceIn(0.25f, 0.72f)))
+                )
+            }
             // Subtle top Cocoon accent aura
             Box(
                 modifier = Modifier
@@ -315,6 +339,7 @@ fun CocoonOverlayScreen(
                     isTabBarFocused = state.isTabBarFocused,
                     taskCount = state.runningTasks.size,
                     isMusicPlaying = state.music.isPlaying,
+                    visibleTabs = state.config.enabledOverlayTabs(),
                     onSelectTab = onSelectTab,
                     batteryPercent = state.batteryPercent,
                     isCharging = state.isCharging,
@@ -331,7 +356,7 @@ fun CocoonOverlayScreen(
                                 .fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (state.music.hasActiveTrack) {
+                            if (state.config.showMusicTab && state.music.hasActiveTrack) {
                                 Row(
                                     modifier = Modifier
                                         .widthIn(max = 768.dp)
@@ -545,7 +570,8 @@ internal fun OverlayTopHeader(
     isCharging: Boolean,
     isWifiConnected: Boolean,
     clockText: String,
-    isMusicPlaying: Boolean = false
+    isMusicPlaying: Boolean = false,
+    visibleTabs: List<OverlayTab> = OverlayTab.entries
 ) {
     val palette = CocoonTheme.palette
     Row(
@@ -609,7 +635,8 @@ internal fun OverlayTopHeader(
             isFocused = isTabBarFocused,
             taskCount = taskCount,
             onSelectTab = onSelectTab,
-            isMusicPlaying = isMusicPlaying
+            isMusicPlaying = isMusicPlaying,
+            visibleTabs = visibleTabs
         )
 
         Row(
@@ -1521,6 +1548,7 @@ internal fun OverlayFooterLegend(
     config: OverlayConfig,
     canQuitApp: Boolean
 ) {
+    if (!config.showControllerLegend) return
     val palette = CocoonTheme.palette
     val confirm = if (config.swapConfirmCancel) "B" else "A"
     val cancel = if (config.swapConfirmCancel) "A" else "B"
@@ -1537,6 +1565,7 @@ internal fun OverlayFooterLegend(
         horizontalArrangement = Arrangement.spacedBy(9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val showTabsPrompt = config.enabledOverlayTabs().size > 1
         when (tab) {
             OverlayTab.NOW_PLAYING -> {
                 ControllerPromptItem(vol, stringResource(R.string.ov_prompt_vol))
@@ -1545,7 +1574,7 @@ internal fun OverlayFooterLegend(
                 ControllerPromptItem("L3", stringResource(R.string.ov_prompt_screens))
                 ControllerPromptItem("R3", stringResource(R.string.ov_prompt_recents))
                 ControllerPromptItem("X", stringResource(R.string.ov_prompt_settings))
-                ControllerPromptItem(tabs, stringResource(R.string.ov_prompt_tabs))
+                if (showTabsPrompt) ControllerPromptItem(tabs, stringResource(R.string.ov_prompt_tabs))
                 ControllerPromptItem(cancel, stringResource(R.string.ov_prompt_close))
             }
             OverlayTab.MUSIC -> {
@@ -1553,7 +1582,7 @@ internal fun OverlayFooterLegend(
                 ControllerPromptItem(confirm, stringResource(R.string.ov_prompt_select_play))
                 ControllerPromptItem("X", stringResource(R.string.ov_prompt_play_pause))
                 ControllerPromptItem("Y", stringResource(R.string.ov_tab_music))
-                ControllerPromptItem(tabs, stringResource(R.string.ov_prompt_tabs))
+                if (showTabsPrompt) ControllerPromptItem(tabs, stringResource(R.string.ov_prompt_tabs))
                 ControllerPromptItem(cancel, stringResource(R.string.ov_prompt_back_close))
             }
             OverlayTab.QUICK_LAUNCH -> {
@@ -1561,7 +1590,7 @@ internal fun OverlayFooterLegend(
                 ControllerPromptItem(confirm, stringResource(R.string.ov_top_short))
                 ControllerPromptItem("Y", stringResource(R.string.ov_bottom_short))
                 ControllerPromptItem("X", stringResource(R.string.ov_prompt_manage_apps))
-                ControllerPromptItem(tabs, stringResource(R.string.ov_prompt_tabs))
+                if (showTabsPrompt) ControllerPromptItem(tabs, stringResource(R.string.ov_prompt_tabs))
                 ControllerPromptItem(cancel, stringResource(R.string.ov_prompt_close))
             }
             OverlayTab.TASK_MANAGER -> {
@@ -1570,7 +1599,7 @@ internal fun OverlayFooterLegend(
                 ControllerPromptItem("Y", stringResource(R.string.ov_prompt_other_screen))
                 ControllerPromptItem("X", stringResource(R.string.ov_prompt_close_task))
                 ControllerPromptItem("R3", stringResource(R.string.ov_prompt_recents))
-                ControllerPromptItem(tabs, stringResource(R.string.ov_prompt_tabs))
+                if (showTabsPrompt) ControllerPromptItem(tabs, stringResource(R.string.ov_prompt_tabs))
             }
         }
     }

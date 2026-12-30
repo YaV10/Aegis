@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.StringRes
 import com.thor.silkoverlay.R
+import com.thor.silkoverlay.cocoon.FrontendType
 import com.thor.silkoverlay.music.MusicPlayerDiscovery
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,24 +48,133 @@ enum class CocoonAccentPalette(
     val startHex: Long,
     val endHex: Long,
     val isDynamic: Boolean = false,
+    val isCustom: Boolean = false,
     @StringRes val labelRes: Int? = null
 ) {
-    DYNAMIC("dynamic", "Dynamique", 0xFF76D788, 0xFF57A0FF, isDynamic = true, labelRes = R.string.accent_dynamic),
-    FRESH("fresh", "Fresh", 0xFF76D788, 0xFF00D0B8),
-    SILK_DAWN("silk", "Aube", 0xFFFFC2A2, 0xFFFF8820, labelRes = R.string.accent_silk),
-    HONEY("honey", "Honey", 0xFFFFD27E, 0xFFF89100),
-    SUNFLOWER("sunflower", "Sunflower", 0xFFFED6AD, 0xFFF3B817),
-    CORAL("coral", "Coral", 0xFFF890B6, 0xFFFF5757),
-    SAKURA("sakura", "Sakura", 0xFFFFAFCC, 0xFFEC4899),
-    EMERALD("emerald", "Emerald", 0xFF6EE7B7, 0xFF059669),
-    BREEZE("breeze", "Breeze", 0xFF90CCF8, 0xFF57A0FF),
-    OCEAN("ocean", "Ocean", 0xFF8389FA, 0xFF3140E4),
-    WISTERIA("wisteria", "Wisteria", 0xFF86A7FD, 0xFF8037FF),
-    SLATE("slate", "Slate", 0xFF848C98, 0xFF565E69);
+    DYNAMIC("dynamic", "Dynamic", 0xFF76D788, 0xFF57A0FF, isDynamic = true, labelRes = R.string.accent_dynamic),
+    CORAL("coral", "Coral", 0xFFF47A82, 0xFFE04856),
+    TANGERINE("tangerine", "Tangerine", 0xFFF8A960, 0xFFEA7324),
+    GOLD("gold", "Gold", 0xFFF6D365, 0xFFE5A91E),
+    MINT("mint", "Mint", 0xFF6EE2AE, 0xFF18B884),
+    SKY("sky", "Sky", 0xFF84C2FC, 0xFF3A8BF5),
+    COBALT("cobalt", "Cobalt", 0xFF7288FA, 0xFF3E56E8),
+    VIOLET("violet", "Violet", 0xFF967CFA, 0xFF6944EB),
+    ORCHID("orchid", "Orchid", 0xFFE082FA, 0xFFB83EE5),
+    SILVER("silver", "Silver", 0xFFDCE0E6, 0xFF9AA2AE),
+    SLATE("slate", "Slate", 0xFF88909C, 0xFF565E6A),
+    OBSIDIAN("obsidian", "Obsidian", 0xFF454B54, 0xFF24282E),
+    CUSTOM("custom", "Custom", 0xFFD480FF, 0xFF9B3BE8, isCustom = true, labelRes = R.string.accent_custom);
 
     companion object {
-        fun fromId(id: String?): CocoonAccentPalette =
-            entries.firstOrNull { it.id == id } ?: FRESH
+        fun fromId(id: String?): CocoonAccentPalette = when (id?.lowercase()) {
+            "fresh", "emerald" -> MINT
+            "silk", "honey" -> TANGERINE
+            "sunflower" -> GOLD
+            "sakura" -> ORCHID
+            "breeze" -> SKY
+            "ocean" -> COBALT
+            "wisteria" -> VIOLET
+            else -> entries.firstOrNull { it.id == id } ?: MINT
+        }
+    }
+}
+
+enum class SurfaceMaterial(val id: String, @StringRes val labelRes: Int) {
+    GLASS("glass", R.string.look_surface_glass),
+    SOLID("solid", R.string.look_surface_solid);
+
+    companion object {
+        fun fromId(id: String?): SurfaceMaterial =
+            entries.firstOrNull { it.id == id } ?: GLASS
+    }
+}
+
+enum class FocusCursorStyle(val id: String, @StringRes val labelRes: Int) {
+    OUTLINED_STATIC("static", R.string.look_cursor_static),
+    OUTLINED_ANIMATED("animated", R.string.look_cursor_animated),
+    SOFT_GLOW("glow", R.string.look_cursor_glow);
+
+    companion object {
+        fun fromId(id: String?): FocusCursorStyle =
+            entries.firstOrNull { it.id == id } ?: OUTLINED_ANIMATED
+    }
+}
+
+enum class CornerStyle(val id: String, val scale: Float, @StringRes val labelRes: Int) {
+    COMPACT("compact", 0.65f, R.string.look_corner_compact),
+    STANDARD("standard", 1.0f, R.string.look_corner_standard),
+    ROUNDED("rounded", 1.3f, R.string.look_corner_rounded);
+
+    companion object {
+        fun fromId(id: String?): CornerStyle =
+            entries.firstOrNull { it.id == id } ?: STANDARD
+    }
+}
+
+enum class OverlayBackdropMode(val id: String, @StringRes val labelRes: Int) {
+    LIVE_BLUR("live_blur", R.string.look_backdrop_live),
+    GAME_HERO("game_hero", R.string.look_backdrop_hero),
+    OLED_BLACK("oled_black", R.string.look_backdrop_oled);
+
+    companion object {
+        fun fromId(id: String?): OverlayBackdropMode =
+            entries.firstOrNull { it.id == id } ?: LIVE_BLUR
+    }
+}
+
+enum class AnimationSpeed(val id: String, val enterMs: Int, val exitMs: Int, @StringRes val labelRes: Int) {
+    NORMAL("normal", 190, 130, R.string.look_anim_normal),
+    FAST("fast", 100, 75, R.string.look_anim_fast),
+    INSTANT("instant", 0, 0, R.string.look_anim_instant);
+
+    companion object {
+        fun fromId(id: String?): AnimationSpeed =
+            entries.firstOrNull { it.id == id } ?: NORMAL
+    }
+}
+
+object ThemePresetCodec {
+    private const val PREFIX = "AEGIS-1:"
+
+    fun encode(config: OverlayConfig): String {
+        val hex = config.customAccentHex.trim().removePrefix("#").uppercase().padStart(6, '0').take(6)
+        return buildString {
+            append(PREFIX)
+            append(config.themeMode.id).append('|')
+            append(config.accentPalette.id).append('|')
+            append(hex).append('|')
+            append(config.surfaceMaterial.id).append('|')
+            append(config.blurRadiusPx).append('|')
+            append(config.dimPercent).append('|')
+            append(config.rimHighlightPercent).append('|')
+            append(config.focusCursorStyle.id).append('|')
+            append(config.cursorThicknessPercent).append('|')
+            append(config.cornerStyle.id).append('|')
+            append(config.backdropMode.id).append('|')
+            append(config.animationSpeed.id)
+        }
+    }
+
+    fun apply(raw: String, base: OverlayConfig): OverlayConfig? {
+        val clean = raw.trim()
+        if (!clean.startsWith(PREFIX)) return null
+        val parts = clean.removePrefix(PREFIX).split('|')
+        if (parts.size < 12) return null
+        val hexParsed = AccentColorExtractor.parseHexColor(parts[2]) ?: return null
+        return base.copy(
+            themeMode = CocoonThemeMode.fromId(parts[0]),
+            accentPalette = CocoonAccentPalette.fromId(parts[1]),
+            customAccentHex = AccentColorExtractor.formatHexColor(hexParsed),
+            surfaceMaterial = SurfaceMaterial.fromId(parts[3]),
+            blurRadiusPx = (parts[4].toIntOrNull() ?: base.blurRadiusPx).coerceIn(0, 48),
+            dimPercent = (parts[5].toIntOrNull() ?: base.dimPercent).coerceIn(10, 65),
+            rimHighlightPercent = (parts[6].toIntOrNull() ?: base.rimHighlightPercent).coerceIn(0, 100),
+            focusCursorStyle = FocusCursorStyle.fromId(parts[7]),
+            cursorThicknessPercent = (parts[8].toIntOrNull() ?: base.cursorThicknessPercent).coerceIn(50, 150),
+            cornerStyle = CornerStyle.fromId(parts[9]),
+            backdropMode = OverlayBackdropMode.fromId(parts[10]),
+            animationSpeed = AnimationSpeed.fromId(parts[11])
+        )
     }
 }
 
@@ -109,7 +219,17 @@ data class OverlayConfig(
     val interceptOnLauncher: Boolean = true,
     val listenAynTccButton: Boolean = false,
     val themeMode: CocoonThemeMode = CocoonThemeMode.METAMORPHOSIS_DARK,
-    val accentPalette: CocoonAccentPalette = CocoonAccentPalette.FRESH,
+    val accentPalette: CocoonAccentPalette = CocoonAccentPalette.MINT,
+    val customAccentHex: String = "#B64CF2",
+    val surfaceMaterial: SurfaceMaterial = SurfaceMaterial.GLASS,
+    val rimHighlightPercent: Int = 65,
+    val focusCursorStyle: FocusCursorStyle = FocusCursorStyle.OUTLINED_ANIMATED,
+    val cursorThicknessPercent: Int = 100,
+    val cornerStyle: CornerStyle = CornerStyle.STANDARD,
+    val backdropMode: OverlayBackdropMode = OverlayBackdropMode.LIVE_BLUR,
+    val showControllerLegend: Boolean = true,
+    val use24HourClock: Boolean = true,
+    val animationSpeed: AnimationSpeed = AnimationSpeed.NORMAL,
     val blurRadiusPx: Int = 22,
     val dimPercent: Int = 28,
     val stepPercent: Int = 5,
@@ -129,8 +249,19 @@ data class OverlayConfig(
     val globalShortcutsEnabled: Boolean = true,
     val globalShortcuts: List<GlobalShortcutBinding> = GlobalShortcutsCodec.defaults(),
     val ignoredShortcutPackages: Set<String> = emptySet(),
-    val cocoonFolderPath: String = ""
+    val cocoonFolderPath: String = "",
+    val frontendType: FrontendType = FrontendType.COCOON,
+    val overlayEnabled: Boolean = true,
+    val showMusicTab: Boolean = true,
+    val showShortcutsTab: Boolean = true,
+    val showTasksTab: Boolean = true
 ) {
+    fun enabledOverlayTabs(): List<com.thor.silkoverlay.ui.overlay.OverlayTab> = buildList {
+        add(com.thor.silkoverlay.ui.overlay.OverlayTab.NOW_PLAYING)
+        if (showMusicTab) add(com.thor.silkoverlay.ui.overlay.OverlayTab.MUSIC)
+        if (showShortcutsTab) add(com.thor.silkoverlay.ui.overlay.OverlayTab.QUICK_LAUNCH)
+        if (showTasksTab) add(com.thor.silkoverlay.ui.overlay.OverlayTab.TASK_MANAGER)
+    }
     fun toggleIgnoredShortcutPackage(pkg: String): OverlayConfig {
         val clean = pkg.trim()
         if (clean.isEmpty()) return this
@@ -232,6 +363,16 @@ class OverlayPreferences(context: Context) {
         listenAynTccButton = prefs.getBoolean(KEY_LISTEN_TCC_BUTTON, false),
         themeMode = CocoonThemeMode.fromId(prefs.getString(KEY_THEME_MODE, null)),
         accentPalette = CocoonAccentPalette.fromId(prefs.getString(KEY_ACCENT_PALETTE, null)),
+        customAccentHex = prefs.getString(KEY_CUSTOM_ACCENT_HEX, null)?.takeIf { AccentColorExtractor.parseHexColor(it) != null } ?: "#B64CF2",
+        surfaceMaterial = SurfaceMaterial.fromId(prefs.getString(KEY_SURFACE_MATERIAL, null)),
+        rimHighlightPercent = prefs.getInt(KEY_RIM_HIGHLIGHT_PCT, 65).coerceIn(0, 100),
+        focusCursorStyle = FocusCursorStyle.fromId(prefs.getString(KEY_FOCUS_CURSOR_STYLE, null)),
+        cursorThicknessPercent = prefs.getInt(KEY_CURSOR_THICKNESS_PCT, 100).coerceIn(50, 150),
+        cornerStyle = CornerStyle.fromId(prefs.getString(KEY_CORNER_STYLE, null)),
+        backdropMode = OverlayBackdropMode.fromId(prefs.getString(KEY_BACKDROP_MODE, null)),
+        showControllerLegend = prefs.getBoolean(KEY_SHOW_CONTROLLER_LEGEND, true),
+        use24HourClock = prefs.getBoolean(KEY_USE_24H_CLOCK, true),
+        animationSpeed = AnimationSpeed.fromId(prefs.getString(KEY_ANIMATION_SPEED, null)),
         blurRadiusPx = prefs.getInt(KEY_BLUR_RADIUS_PX, 22).coerceIn(0, 48),
         dimPercent = prefs.getInt(KEY_DIM_PERCENT, 28).coerceIn(10, 65),
         stepPercent = prefs.getInt(KEY_STEP_PERCENT, 5).let { if (it in setOf(2, 5, 10)) it else 5 },
@@ -262,7 +403,12 @@ class OverlayPreferences(context: Context) {
             ?.filter { it.isNotEmpty() }
             ?.toSet()
             .orEmpty(),
-        cocoonFolderPath = prefs.getString(KEY_COCOON_FOLDER_PATH, null)?.trim().orEmpty()
+        cocoonFolderPath = prefs.getString(KEY_COCOON_FOLDER_PATH, null)?.trim().orEmpty(),
+        frontendType = FrontendType.fromId(prefs.getString(KEY_FRONTEND_TYPE, null)),
+        overlayEnabled = prefs.getBoolean(KEY_OVERLAY_ENABLED, true),
+        showMusicTab = prefs.getBoolean(KEY_SHOW_MUSIC_TAB, true),
+        showShortcutsTab = prefs.getBoolean(KEY_SHOW_SHORTCUTS_TAB, true),
+        showTasksTab = prefs.getBoolean(KEY_SHOW_TASKS_TAB, true)
     ).normalizeButtonPairs()
 
     fun update(transform: (OverlayConfig) -> OverlayConfig) {
@@ -274,6 +420,16 @@ class OverlayPreferences(context: Context) {
             .putBoolean(KEY_LISTEN_TCC_BUTTON, next.listenAynTccButton)
             .putString(KEY_THEME_MODE, next.themeMode.id)
             .putString(KEY_ACCENT_PALETTE, next.accentPalette.id)
+            .putString(KEY_CUSTOM_ACCENT_HEX, next.customAccentHex.trim().uppercase())
+            .putString(KEY_SURFACE_MATERIAL, next.surfaceMaterial.id)
+            .putInt(KEY_RIM_HIGHLIGHT_PCT, next.rimHighlightPercent.coerceIn(0, 100))
+            .putString(KEY_FOCUS_CURSOR_STYLE, next.focusCursorStyle.id)
+            .putInt(KEY_CURSOR_THICKNESS_PCT, next.cursorThicknessPercent.coerceIn(50, 150))
+            .putString(KEY_CORNER_STYLE, next.cornerStyle.id)
+            .putString(KEY_BACKDROP_MODE, next.backdropMode.id)
+            .putBoolean(KEY_SHOW_CONTROLLER_LEGEND, next.showControllerLegend)
+            .putBoolean(KEY_USE_24H_CLOCK, next.use24HourClock)
+            .putString(KEY_ANIMATION_SPEED, next.animationSpeed.id)
             .putInt(KEY_BLUR_RADIUS_PX, next.blurRadiusPx.coerceIn(0, 48))
             .putInt(KEY_DIM_PERCENT, next.dimPercent.coerceIn(10, 65))
             .putInt(KEY_STEP_PERCENT, next.stepPercent.let { if (it in setOf(2, 5, 10)) it else 5 })
@@ -297,6 +453,11 @@ class OverlayPreferences(context: Context) {
                 next.ignoredShortcutPackages.map { it.trim() }.filter { it.isNotEmpty() }.sorted().joinToString(",")
             )
             .putString(KEY_COCOON_FOLDER_PATH, next.cocoonFolderPath.trim())
+            .putString(KEY_FRONTEND_TYPE, next.frontendType.id)
+            .putBoolean(KEY_OVERLAY_ENABLED, next.overlayEnabled)
+            .putBoolean(KEY_SHOW_MUSIC_TAB, next.showMusicTab)
+            .putBoolean(KEY_SHOW_SHORTCUTS_TAB, next.showShortcutsTab)
+            .putBoolean(KEY_SHOW_TASKS_TAB, next.showTasksTab)
             .apply()
         _config.value = next
     }
@@ -334,5 +495,20 @@ class OverlayPreferences(context: Context) {
         private const val KEY_GLOBAL_SHORTCUTS = "global_shortcuts_bindings"
         private const val KEY_IGNORED_SHORTCUT_PACKAGES = "ignored_shortcut_packages"
         private const val KEY_COCOON_FOLDER_PATH = "cocoon_folder_path"
+        private const val KEY_FRONTEND_TYPE = "frontend_type"
+        private const val KEY_OVERLAY_ENABLED = "overlay_enabled"
+        private const val KEY_SHOW_MUSIC_TAB = "show_music_tab"
+        private const val KEY_SHOW_SHORTCUTS_TAB = "show_shortcuts_tab"
+        private const val KEY_SHOW_TASKS_TAB = "show_tasks_tab"
+        private const val KEY_CUSTOM_ACCENT_HEX = "custom_accent_hex"
+        private const val KEY_SURFACE_MATERIAL = "surface_material"
+        private const val KEY_RIM_HIGHLIGHT_PCT = "rim_highlight_percent"
+        private const val KEY_FOCUS_CURSOR_STYLE = "focus_cursor_style"
+        private const val KEY_CURSOR_THICKNESS_PCT = "cursor_thickness_percent"
+        private const val KEY_CORNER_STYLE = "corner_style"
+        private const val KEY_BACKDROP_MODE = "overlay_backdrop_mode"
+        private const val KEY_SHOW_CONTROLLER_LEGEND = "show_controller_legend"
+        private const val KEY_USE_24H_CLOCK = "use_24h_clock"
+        private const val KEY_ANIMATION_SPEED = "animation_speed"
     }
 }

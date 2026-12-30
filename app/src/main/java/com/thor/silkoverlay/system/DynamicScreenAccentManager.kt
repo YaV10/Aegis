@@ -153,8 +153,8 @@ class DynamicScreenAccentManager(context: Context) {
     }
 
     private fun readPersistedAccent(): DynamicAccentColors {
-        val defaultStart = CocoonAccentPalette.FRESH.startHex.toInt()
-        val defaultEnd = CocoonAccentPalette.FRESH.endHex.toInt()
+        val defaultStart = CocoonAccentPalette.MINT.startHex.toInt()
+        val defaultEnd = CocoonAccentPalette.MINT.endHex.toInt()
         val start = prefs.getInt(KEY_START_ARGB, defaultStart)
         val end = prefs.getInt(KEY_END_ARGB, defaultEnd)
         val onAccent = prefs.getInt(

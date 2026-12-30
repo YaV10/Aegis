@@ -58,4 +58,38 @@ class MusicPlayerDiscoveryTest {
         )
         assertNull(MusicPlayerDiscovery.resolvePreferred(emptyList(), MusicPlayerDiscovery.AUTO_PACKAGE))
     }
+
+    @Test
+    fun supportsThirdPartyBrowse_distinguishesClosedStreamingAndOpenLibraries() {
+        assertTrue(
+            MusicPlayerDiscovery.supportsThirdPartyBrowse(
+                DiscoveredMusicPlayer("dev.lelonio.square", "Svc", "Square", true, 100)
+            )
+        )
+        assertTrue(
+            MusicPlayerDiscovery.supportsThirdPartyBrowse(
+                DiscoveredMusicPlayer("com.maxmpz.audioplayer", "Svc", "Poweramp", false, 80)
+            )
+        )
+        assertTrue(
+            MusicPlayerDiscovery.supportsThirdPartyBrowse(
+                DiscoveredMusicPlayer("org.videolan.vlc", "Svc", "VLC", false, 80)
+            )
+        )
+        assertFalse(
+            MusicPlayerDiscovery.supportsThirdPartyBrowse(
+                DiscoveredMusicPlayer("com.spotify.music", "Svc", "Spotify", false, 90)
+            )
+        )
+        assertFalse(
+            MusicPlayerDiscovery.supportsThirdPartyBrowse(
+                DiscoveredMusicPlayer("com.google.android.apps.youtube.music", "Svc", "YT Music", false, 90)
+            )
+        )
+        assertFalse(
+            MusicPlayerDiscovery.supportsThirdPartyBrowse(
+                DiscoveredMusicPlayer("com.apple.android.music", "Svc", "Apple Music", false, 90)
+            )
+        )
+    }
 }

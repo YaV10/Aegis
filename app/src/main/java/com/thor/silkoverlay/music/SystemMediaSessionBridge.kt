@@ -44,10 +44,89 @@ data class SystemMediaSnapshot(
 class SystemMediaSessionBridge(private val appContext: Context) {
 
     private var activeController: MediaController? = null
+    private var controllerCallback: MediaController.Callback? = null
+    private var sessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
+    private var onSessionChangedCallback: (() -> Unit)? = null
 
     fun hasAccess(): Boolean = AegisNotificationListenerService.isEnabled(appContext)
 
-    fun readSnapshot(): SystemMediaSnapshot? {
+    fun startListening(onUpdate: () -> Unit) {
+        stopListening()
+        onSessionChangedCallback = onUpdate
+        val msm = try {
+            appContext.getSystemService(MediaSessionManager::class.java)
+        } catch (_: Throwable) {
+            null
+        } ?: return
+        val listener = MediaSessionManager.OnActiveSessionsChangedListener {
+            onSessionChangedCallback?.invoke()
+        }
+        try {
+            msm.addOnActiveSessionsChangedListener(
+                listener,
+                AegisNotificationListenerService.componentName(appContext)
+            )
+            sessionsListener = listener
+        } catch (_: SecurityException) {
+            sessionsListener = null
+        } catch (t: Throwable) {
+            Log.d(TAG, "addOnActiveSessionsChangedListener failed", t)
+            sessionsListener = null
+        }
+    }
+
+    fun stopListening() {
+        onSessionChangedCallback = null
+        detachControllerCallback()
+        val listener = sessionsListener ?: return
+        sessionsListener = null
+        try {
+            appContext.getSystemService(MediaSessionManager::class.java)
+                ?.removeOnActiveSessionsChangedListener(listener)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun detachControllerCallback() {
+        val prevCtrl = activeController
+        val prevCb = controllerCallback
+        if (prevCtrl != null && prevCb != null) {
+            try {
+                prevCtrl.unregisterCallback(prevCb)
+            } catch (_: Throwable) {
+            }
+        }
+        controllerCallback = null
+    }
+
+    private fun attachControllerCallback(ctrl: MediaController) {
+        if (activeController?.sessionToken == ctrl.sessionToken && controllerCallback != null) return
+        detachControllerCallback()
+        val cb = object : MediaController.Callback() {
+            override fun onPlaybackStateChanged(state: PlaybackState?) {
+                onSessionChangedCallback?.invoke()
+            }
+
+            override fun onMetadataChanged(metadata: MediaMetadata?) {
+                onSessionChangedCallback?.invoke()
+            }
+
+            override fun onQueueChanged(queue: MutableList<android.media.session.MediaSession.QueueItem>?) {
+                onSessionChangedCallback?.invoke()
+            }
+
+            override fun onSessionDestroyed() {
+                onSessionChangedCallback?.invoke()
+            }
+        }
+        try {
+            ctrl.registerCallback(cb)
+            controllerCallback = cb
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun readSnapshot(preferredPackage: String = MusicPlayerDiscovery.AUTO_PACKAGE): SystemMediaSnapshot? {
         val msm = try {
             appContext.getSystemService(MediaSessionManager::class.java)
         } catch (_: Throwable) {
@@ -57,10 +136,12 @@ class SystemMediaSessionBridge(private val appContext: Context) {
         val sessions = try {
             msm.getActiveSessions(AegisNotificationListenerService.componentName(appContext))
         } catch (_: SecurityException) {
+            detachControllerCallback()
             activeController = null
             return null
         } catch (t: Throwable) {
             Log.d(TAG, "getActiveSessions failed", t)
+            detachControllerCallback()
             activeController = null
             return null
         }
@@ -70,12 +151,13 @@ class SystemMediaSessionBridge(private val appContext: Context) {
             !MusicPlayerDiscovery.isExcludedPackage(pkg)
         }
         if (candidates.isEmpty()) {
+            detachControllerCallback()
             activeController = null
             return null
         }
 
         val chosen = candidates.maxWithOrNull(
-            compareBy<MediaController> { scoreController(it) }
+            compareBy<MediaController> { scoreController(it, preferredPackage) }
                 .thenBy { it.playbackState?.lastPositionUpdateTime ?: 0L }
         ) ?: return null
 
@@ -85,10 +167,12 @@ class SystemMediaSessionBridge(private val appContext: Context) {
             ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
             ?: ""
         if (title.isBlank() && state?.state != PlaybackState.STATE_PLAYING) {
+            detachControllerCallback()
             activeController = null
             return null
         }
 
+        attachControllerCallback(chosen)
         activeController = chosen
         val pkg = chosen.packageName
         val appLabel = try {
@@ -174,17 +258,21 @@ class SystemMediaSessionBridge(private val appContext: Context) {
         )
     }
 
-    private fun scoreController(ctrl: MediaController): Int {
+    private fun scoreController(ctrl: MediaController, preferredPackage: String): Int {
         val state = ctrl.playbackState?.state
         val hasTitle = !(ctrl.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: ctrl.metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)).isNullOrBlank()
-        return when {
+        val base = when {
             state == PlaybackState.STATE_PLAYING -> 4
             state == PlaybackState.STATE_BUFFERING || state == PlaybackState.STATE_CONNECTING -> 3
             state == PlaybackState.STATE_PAUSED && hasTitle -> 2
             hasTitle -> 1
             else -> 0
         }
+        val prefBoost = if (preferredPackage != MusicPlayerDiscovery.AUTO_PACKAGE &&
+            ctrl.packageName == preferredPackage && base > 0
+        ) 1 else 0
+        return base * 2 + prefBoost
     }
 
     fun togglePlayPause(): Boolean {
@@ -200,24 +288,24 @@ class SystemMediaSessionBridge(private val appContext: Context) {
     }
 
     fun skipNext(): Boolean {
-        val ctrl = activeController ?: return false
+        val ctrl = activeController ?: return dispatchMediaKey(appContext, KeyEvent.KEYCODE_MEDIA_NEXT)
         return try {
             ctrl.transportControls.skipToNext()
             true
         } catch (t: Throwable) {
             Log.d(TAG, "SystemMediaSession skipNext failed", t)
-            false
+            dispatchMediaKey(appContext, KeyEvent.KEYCODE_MEDIA_NEXT)
         }
     }
 
     fun skipPrevious(): Boolean {
-        val ctrl = activeController ?: return false
+        val ctrl = activeController ?: return dispatchMediaKey(appContext, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
         return try {
             ctrl.transportControls.skipToPrevious()
             true
         } catch (t: Throwable) {
             Log.d(TAG, "SystemMediaSession skipPrevious failed", t)
-            false
+            dispatchMediaKey(appContext, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
         }
     }
 
@@ -246,15 +334,18 @@ class SystemMediaSessionBridge(private val appContext: Context) {
     companion object {
         private const val TAG = "SysMediaBridge"
 
-        fun dispatchMediaKeyPlayPause(context: Context): Boolean {
+        fun dispatchMediaKeyPlayPause(context: Context): Boolean =
+            dispatchMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+
+        fun dispatchMediaKey(context: Context, keyCode: Int): Boolean {
             return try {
                 val am = context.getSystemService(AudioManager::class.java) ?: return false
                 val now = SystemClock.uptimeMillis()
-                am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 0))
-                am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 0))
+                am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
+                am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
                 true
             } catch (t: Throwable) {
-                Log.d(TAG, "dispatchMediaKeyPlayPause failed", t)
+                Log.d(TAG, "dispatchMediaKey($keyCode) failed", t)
                 false
             }
         }

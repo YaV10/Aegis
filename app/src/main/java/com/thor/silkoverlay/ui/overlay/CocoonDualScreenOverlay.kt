@@ -60,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
@@ -180,38 +181,61 @@ fun CocoonTopShowcaseScreen(
     onMusicNext: () -> Unit = {}
 ) {
     val enterAnim = remember { Animatable(0f) }
-    LaunchedEffect(state.isClosing) {
-        if (state.isClosing) {
-            enterAnim.animateTo(0f, tween(130, easing = FastOutSlowInEasing))
-        } else {
-            enterAnim.animateTo(1f, tween(190, easing = FastOutSlowInEasing))
-        }
+    LaunchedEffect(state.isClosing, state.config.animationSpeed) {
+        val dur = if (state.isClosing) state.config.animationSpeed.exitMs else state.config.animationSpeed.enterMs
+        val target = if (state.isClosing) 0f else 1f
+        if (dur <= 0) enterAnim.snapTo(target)
+        else enterAnim.animateTo(target, tween(dur, easing = FastOutSlowInEasing))
     }
 
     CocoonThemeProvider(
         themeMode = state.config.themeMode,
         accentPalette = state.config.accentPalette,
         dimPercent = state.config.dimPercent,
-        dynamicAccent = state.dynamicAccent
+        dynamicAccent = state.dynamicAccent,
+        customAccentHex = state.config.customAccentHex,
+        surfaceMaterial = state.config.surfaceMaterial,
+        rimHighlightPercent = state.config.rimHighlightPercent,
+        focusCursorStyle = state.config.focusCursorStyle,
+        cursorThicknessPercent = state.config.cursorThicknessPercent,
+        cornerStyle = state.config.cornerStyle
     ) {
         val palette = CocoonTheme.palette
         val progress = enterAnim.value
         val bgInteraction = remember { MutableInteractionSource() }
         val meta = state.gameMeta
+        val backdropMode = state.config.backdropMode
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .alpha(progress)
                 .background(
-                    Brush.verticalGradient(
-                        0f to palette.backdropTop.copy(alpha = (palette.backdropTop.alpha * 0.68f).coerceIn(0.24f, 0.68f)),
-                        0.55f to palette.backdropTop.copy(alpha = (palette.backdropTop.alpha * 0.80f).coerceIn(0.32f, 0.78f)),
-                        1f to palette.backdropBottom
-                    )
+                    when (backdropMode) {
+                        com.thor.silkoverlay.system.OverlayBackdropMode.OLED_BLACK ->
+                            Brush.verticalGradient(listOf(Color.Black, Color.Black))
+                        else -> Brush.verticalGradient(
+                            0f to palette.backdropTop.copy(alpha = (palette.backdropTop.alpha * 0.68f).coerceIn(0.24f, 0.68f)),
+                            0.55f to palette.backdropTop.copy(alpha = (palette.backdropTop.alpha * 0.80f).coerceIn(0.32f, 0.78f)),
+                            1f to palette.backdropBottom
+                        )
+                    }
                 )
                 .clickable(interactionSource = bgInteraction, indication = null, onClick = onResume)
         ) {
+            if (backdropMode == com.thor.silkoverlay.system.OverlayBackdropMode.GAME_HERO && state.heroBitmap != null) {
+                Image(
+                    bitmap = state.heroBitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().blur(22.dp).alpha(0.55f)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = (state.config.dimPercent / 100f).coerceIn(0.25f, 0.72f)))
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -245,6 +269,7 @@ fun CocoonTopShowcaseScreen(
                     isTabBarFocused = state.isTabBarFocused,
                     taskCount = state.runningTasks.size,
                     isMusicPlaying = state.music.isPlaying,
+                    visibleTabs = state.config.enabledOverlayTabs(),
                     onSelectTab = onSelectTab,
                     batteryPercent = state.batteryPercent,
                     isCharging = state.isCharging,
@@ -341,7 +366,7 @@ fun CocoonTopShowcaseScreen(
                             swapConfirmCancel = state.config.swapConfirmCancel,
                             modifier = cardModifier
                         )
-                        else -> if (state.music.hasActiveTrack) {
+                        else -> if (state.config.showMusicTab && state.music.hasActiveTrack) {
                             Row(
                                 modifier = Modifier
                                     .widthIn(max = 768.dp)
@@ -961,19 +986,24 @@ fun CocoonBottomHubScreen(
     onMusicRefreshLibrary: () -> Unit = {}
 ) {
     val enterAnim = remember { Animatable(0f) }
-    LaunchedEffect(state.isClosing) {
-        if (state.isClosing) {
-            enterAnim.animateTo(0f, tween(130, easing = FastOutSlowInEasing))
-        } else {
-            enterAnim.animateTo(1f, tween(190, easing = FastOutSlowInEasing))
-        }
+    LaunchedEffect(state.isClosing, state.config.animationSpeed) {
+        val dur = if (state.isClosing) state.config.animationSpeed.exitMs else state.config.animationSpeed.enterMs
+        val target = if (state.isClosing) 0f else 1f
+        if (dur <= 0) enterAnim.snapTo(target)
+        else enterAnim.animateTo(target, tween(dur, easing = FastOutSlowInEasing))
     }
 
     CocoonThemeProvider(
         themeMode = state.config.themeMode,
         accentPalette = state.config.accentPalette,
         dimPercent = state.config.dimPercent,
-        dynamicAccent = state.dynamicAccent
+        dynamicAccent = state.dynamicAccent,
+        customAccentHex = state.config.customAccentHex,
+        surfaceMaterial = state.config.surfaceMaterial,
+        rimHighlightPercent = state.config.rimHighlightPercent,
+        focusCursorStyle = state.config.focusCursorStyle,
+        cursorThicknessPercent = state.config.cursorThicknessPercent,
+        cornerStyle = state.config.cornerStyle
     ) {
         val palette = CocoonTheme.palette
         val progress = enterAnim.value
@@ -1008,6 +1038,7 @@ fun CocoonBottomHubScreen(
                     taskCount = state.runningTasks.size,
                     compactLabel = true,
                     isMusicPlaying = state.music.isPlaying,
+                    visibleTabs = state.config.enabledOverlayTabs(),
                     onSelectTab = onSelectTab
                 )
 

@@ -31,7 +31,7 @@ data class MusicBrowseBreadcrumb(
 
 data class MusicPlaybackState(
     val connectionState: MusicConnectionState = MusicConnectionState.DISCONNECTED,
-    val sourceLabel: String = "Square",
+    val sourceLabel: String = "",
     val sourcePackage: String? = null,
     val isUsingSystemSession: Boolean = false,
     val isSquareInstalled: Boolean = false,

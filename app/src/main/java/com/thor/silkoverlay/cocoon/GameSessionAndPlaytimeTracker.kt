@@ -3,6 +3,7 @@ package com.thor.silkoverlay.cocoon
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.os.SystemClock
 import android.util.Log
 import com.thor.silkoverlay.R
@@ -263,6 +264,24 @@ class GameSessionAndPlaytimeTracker(
             sessionMs
         )
 
+        val hasMedia = media.heroFile != null || media.logoFile != null || media.iconFile != null
+        if (hasMedia || isAndroidGamePackage(activeApp.packageName)) {
+            val resCtx = AegisLocaleManager.localizedResourcesContext(appContext)
+            saveLastPlayedSnapshot(
+                LastPlayedSnapshot(
+                    timestampMs = nowWall,
+                    gameKey = gameKey,
+                    title = activeApp.label,
+                    subtitle = resCtx.getString(R.string.ov_android_game),
+                    platformBadge = "Android",
+                    platformSlug = "android_app",
+                    romStem = null,
+                    packageName = activeApp.packageName,
+                    pinnedStem = null
+                )
+            )
+        }
+
         return GameOverlayMetadata(
             gameKey = gameKey,
             title = activeApp.label,
@@ -296,6 +315,8 @@ class GameSessionAndPlaytimeTracker(
             )
             val totalMs = if (lastSnap.pinnedStem != null && lastSnap.packageName != null) {
                 computeShortcutTotalPlaytimeMs(lastSnap.packageName, lastSnap.gameKey, lastSnap.pinnedStem, nowWall, isMultiShortcut = true)
+            } else if (lastSnap.gameKey.startsWith("android_app:") && lastSnap.packageName != null) {
+                maxOf(queryAggregatedPackageTimeMs(lastSnap.packageName, nowWall), ledgerTotalsMs[lastSnap.gameKey] ?: 0L)
             } else if (lastRom != null && lastRom.gameKey == lastSnap.gameKey) {
                 computeTotalPlaytimeMs(lastRom, records, nowWall)
             } else {
@@ -347,6 +368,42 @@ class GameSessionAndPlaytimeTracker(
             currentSessionMs = 0L,
             totalPlaytimeMs = 0L
         )
+    }
+
+    fun syncLastPlayedFromRecentItem(item: RecentGameUiItem) {
+        val current = loadLastPlayedSnapshot()
+        if (current != null && item.lastPlayedMs < current.timestampMs && current.gameKey != item.gameKey) {
+            return
+        }
+        val pinnedStem = item.gameKey.removePrefix("shortcut:")
+            .takeIf { item.gameKey.startsWith("shortcut:") }
+        val romStem = (item.launchSpec as? GameLaunchSpec.Rom)
+            ?.resolvedFilePath
+            ?.substringAfterLast('/')
+            ?.substringBeforeLast('.')
+        saveLastPlayedSnapshot(
+            LastPlayedSnapshot(
+                timestampMs = item.lastPlayedMs,
+                gameKey = item.gameKey,
+                title = item.title,
+                subtitle = item.subtitle,
+                platformBadge = item.platformBadge,
+                platformSlug = item.media.matchedPlatform,
+                romStem = romStem,
+                packageName = item.fallbackPackage,
+                pinnedStem = pinnedStem
+            )
+        )
+    }
+
+    private fun isAndroidGamePackage(packageName: String): Boolean {
+        return try {
+            val info = appContext.packageManager.getApplicationInfo(packageName, 0)
+            @Suppress("DEPRECATION")
+            info.category == ApplicationInfo.CATEGORY_GAME || (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     private fun tryResolveShortcutGame(

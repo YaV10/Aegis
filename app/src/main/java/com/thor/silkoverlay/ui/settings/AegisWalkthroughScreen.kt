@@ -94,7 +94,7 @@ fun AegisWalkthroughScreen(
     var focusedId by remember(step) { mutableStateOf("wt_next") }
 
     val staticAccents = remember {
-        CocoonAccentPalette.entries.filterNot { it.isDynamic }
+        CocoonAccentPalette.entries.filterNot { it.isDynamic || it.isCustom }
     }
 
     val navGrid = remember(step, readiness.hasSecondaryDisplay) {
@@ -269,7 +269,13 @@ fun AegisWalkthroughScreen(
         themeMode = config.themeMode,
         accentPalette = config.accentPalette,
         dimPercent = config.dimPercent,
-        dynamicAccent = dynamicAccent
+        dynamicAccent = dynamicAccent,
+        customAccentHex = config.customAccentHex,
+        surfaceMaterial = config.surfaceMaterial,
+        rimHighlightPercent = config.rimHighlightPercent,
+        focusCursorStyle = config.focusCursorStyle,
+        cursorThicknessPercent = config.cursorThicknessPercent,
+        cornerStyle = config.cornerStyle
     ) {
         val palette = CocoonTheme.palette
         val confirmGlyph = if (config.swapConfirmCancel) "B" else "A"

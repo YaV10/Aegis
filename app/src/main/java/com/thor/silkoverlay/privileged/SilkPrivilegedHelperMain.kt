@@ -1253,12 +1253,103 @@ object SilkPrivilegedHelperMain {
         }
     }
 
+    private fun findTopVisibleUserTaskOnDisplay(
+        iatm: Any,
+        displayId: Int,
+        launcherPkg: String,
+        excludeTaskId: Int = -1
+    ): Int? {
+        for (task in queryAllRootOrRunningTasks(iatm)) {
+            val taskDisplay = readTaskInt(task, "displayId", 0).coerceAtLeast(0)
+            if (taskDisplay != displayId) continue
+            val isVisible = readTaskBoolean(task, "isVisible", "visible", "isRunning")
+            if (!isVisible) continue
+            val taskId = readTaskId(task) ?: continue
+            if (taskId == excludeTaskId) continue
+            if (readActivityType(task) == 2) continue
+            if (launcherPkg.isNotBlank() && taskMatchesPackage(task, launcherPkg)) continue
+            if (taskMatchesPackage(task, "com.aegis.overlay")) continue
+            return taskId
+        }
+        return null
+    }
+
+    private fun isDisplayTopLauncherOrHome(iatm: Any, displayId: Int, launcherPkg: String): Boolean {
+        for (task in queryAllRootOrRunningTasks(iatm)) {
+            val taskDisplay = readTaskInt(task, "displayId", 0).coerceAtLeast(0)
+            if (taskDisplay != displayId) continue
+            val isVisible = readTaskBoolean(task, "isVisible", "visible", "isRunning")
+            if (!isVisible) continue
+            if (readActivityType(task) == 2) return true
+            if (launcherPkg.isNotBlank() && taskMatchesPackage(task, launcherPkg)) return true
+            return false
+        }
+        return false
+    }
+
+    private fun readTaskPackage(taskInfo: Any): String? {
+        val baseIntent = readField(taskInfo, "baseIntent") as? Intent
+        val basePkg = baseIntent?.component?.packageName ?: baseIntent?.`package`
+        if (!basePkg.isNullOrBlank()) return basePkg
+        val topActivity = readField(taskInfo, "topActivity") as? ComponentName
+        if (!topActivity?.packageName.isNullOrBlank()) return topActivity?.packageName
+        val baseActivity = readField(taskInfo, "baseActivity") as? ComponentName
+        return baseActivity?.packageName?.takeIf { it.isNotBlank() }
+    }
+
+    private fun resolveHomePackageFromTasks(iatm: Any): String {
+        for (task in queryAllRootOrRunningTasks(iatm)) {
+            if (readActivityType(task) == 2) {
+                val basePkg = readTaskPackage(task)
+                if (!basePkg.isNullOrBlank()) return basePkg
+            }
+        }
+        return "rip.moth.cocoonshell"
+    }
+
+    private fun spawnDisplay0RestoreGuard(topTaskId: Int, launcherPkg: String, reason: String) {
+        Thread({
+            val delays = longArrayOf(90L, 140L, 220L)
+            for (delayMs in delays) {
+                try {
+                    Thread.sleep(delayMs)
+                } catch (_: InterruptedException) {
+                    return@Thread
+                }
+                val iatm = getActivityTaskManager() ?: return@Thread
+                if (isDisplayTopLauncherOrHome(iatm, 0, launcherPkg)) {
+                    val stillExists = queryAllRootOrRunningTasks(iatm).any { readTaskId(it) == topTaskId }
+                    if (stillExists) {
+                        val restored = invokeStartActivityFromRecents(iatm, topTaskId, 0)
+                        Log.i(TAG, "Restored Display 0 task #$topTaskId after $reason (ok=$restored, delay=${delayMs}ms)")
+                    }
+                }
+            }
+        }, "SilkD0Guard").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
     private fun closeSingleTaskInternal(taskId: Int, packageName: String): Boolean {
         val iatm = getActivityTaskManager()
         val iam = getActivityManager()
         var ok = false
+        var protectedTopTaskId: Int? = null
+        var guardLauncherPkg = "rip.moth.cocoonshell"
 
         if (iatm != null) {
+            val targetTask = queryAllRootOrRunningTasks(iatm).firstOrNull { readTaskId(it) == taskId }
+            val targetDisplay = targetTask?.let { readTaskInt(it, "displayId", 0).coerceAtLeast(0) } ?: 0
+            if (targetDisplay != 0) {
+                guardLauncherPkg = resolveHomePackageFromTasks(iatm)
+                protectedTopTaskId = findTopVisibleUserTaskOnDisplay(
+                    iatm = iatm,
+                    displayId = 0,
+                    launcherPkg = guardLauncherPkg,
+                    excludeTaskId = taskId
+                )
+            }
             try {
                 val removeTaskMethod = iatm.javaClass.methods.firstOrNull {
                     it.name == "removeTask" &&
@@ -1294,6 +1385,10 @@ object SilkPrivilegedHelperMain {
                     Log.w(TAG, "closeSingleTask forceStop($packageName) failed", t)
                 }
             }
+        }
+
+        if (protectedTopTaskId != null) {
+            spawnDisplay0RestoreGuard(protectedTopTaskId, guardLauncherPkg, "closeSingleTask($taskId)")
         }
         return ok
     }
@@ -1625,19 +1720,28 @@ object SilkPrivilegedHelperMain {
 
     private fun goHomeOnDisplayInternal(displayId: Int, launcherPkg: String): Boolean {
         val iatm = getActivityTaskManager() ?: return false
+        val effectiveLauncher = launcherPkg.ifBlank { resolveHomePackageFromTasks(iatm) }
+        val protectedTopTaskId = if (displayId != 0) {
+            findTopVisibleUserTaskOnDisplay(iatm, 0, effectiveLauncher)
+        } else {
+            null
+        }
 
         // 1. Bring an existing Home or launcher task on target display to front
         for (task in queryAllRootOrRunningTasks(iatm)) {
             val taskDisplay = readTaskInt(task, "displayId", 0).coerceAtLeast(0)
             if (taskDisplay != displayId) continue
             val isHomeType = readActivityType(task) == 2
-            val isLauncherPkg = launcherPkg.isNotBlank() && taskMatchesPackage(task, launcherPkg)
+            val isLauncherPkg = effectiveLauncher.isNotBlank() && taskMatchesPackage(task, effectiveLauncher)
             if (!isHomeType && !isLauncherPkg) continue
             val taskId = readTaskId(task) ?: continue
             val brought = invokeStartActivityFromRecents(iatm, taskId, displayId)
             invokeSetFocusedRootTask(iatm, taskId)
             if (brought) {
-                Log.i(TAG, "goHomeOnDisplay($displayId) focused existing task #$taskId ($launcherPkg)")
+                Log.i(TAG, "goHomeOnDisplay($displayId) focused existing task #$taskId ($effectiveLauncher)")
+                if (protectedTopTaskId != null) {
+                    spawnDisplay0RestoreGuard(protectedTopTaskId, effectiveLauncher, "goHomeOnDisplay($displayId)")
+                }
                 return true
             }
         }
@@ -1649,9 +1753,12 @@ object SilkPrivilegedHelperMain {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
             }
             if (startIntentInternal(secondaryHome, displayId)) {
+                if (protectedTopTaskId != null) {
+                    spawnDisplay0RestoreGuard(protectedTopTaskId, effectiveLauncher, "goHomeOnDisplay($displayId)")
+                }
                 return true
             }
-            if (launcherPkg == "rip.moth.cocoonshell") {
+            if (effectiveLauncher == "rip.moth.cocoonshell") {
                 val cocoonExt = Intent(Intent.ACTION_MAIN).apply {
                     component = ComponentName(
                         "rip.moth.cocoonshell",
@@ -1660,6 +1767,9 @@ object SilkPrivilegedHelperMain {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                 }
                 if (startIntentInternal(cocoonExt, displayId)) {
+                    if (protectedTopTaskId != null) {
+                        spawnDisplay0RestoreGuard(protectedTopTaskId, effectiveLauncher, "goHomeOnDisplay($displayId)")
+                    }
                     return true
                 }
             }
@@ -1670,6 +1780,10 @@ object SilkPrivilegedHelperMain {
             addCategory(Intent.CATEGORY_HOME)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         }
-        return startIntentInternal(homeIntent, displayId)
+        val started = startIntentInternal(homeIntent, displayId)
+        if (protectedTopTaskId != null) {
+            spawnDisplay0RestoreGuard(protectedTopTaskId, effectiveLauncher, "goHomeOnDisplay($displayId)")
+        }
+        return started
     }
 }

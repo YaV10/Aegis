@@ -150,7 +150,11 @@ class SilkOverlayWindowManager(
     private val volumeController = DualVolumeController(appContext)
     private val hardwareController = ThorHardwareSettingsController(appContext)
     private val shortcutHud = ShortcutHudOverlay(appContext)
-    private val timeFormatter = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val timeFormatter24 = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val timeFormatter12 = SimpleDateFormat("h:mm a", Locale.getDefault())
+
+    private fun formatClock(config: OverlayConfig = preferences.config.value): String =
+        (if (config.use24HourClock) timeFormatter24 else timeFormatter12).format(Date())
 
     private val uiState = MutableStateFlow(OverlayUiState())
     private var rootView: FrameLayout? = null
@@ -376,7 +380,7 @@ class SilkOverlayWindowManager(
             batteryPercent = readBatteryPercent(),
             isCharging = readIsCharging(),
             isWifiConnected = readWifiConnected(),
-            clockText = timeFormatter.format(Date()),
+            clockText = formatClock(config),
             isClosing = false,
             hasBottomDisplay = hasSecondary,
             supports120Hz = caps.supports120Hz,
@@ -410,7 +414,9 @@ class SilkOverlayWindowManager(
             musicLastTransportIndex = MusicTabNav.TRANSPORT_PLAY_PAUSE,
             musicBrowseIndex = 0
         )
-        musicController.onOverlayOpened()
+        if (config.showMusicTab) {
+            musicController.onOverlayOpened()
+        }
 
         // Async: refine Display-0 active app, shortcut/ROM metadata, tasks, RAM, recent games & pinned apps
         mediaExecutor.execute {
@@ -466,6 +472,33 @@ class SilkOverlayWindowManager(
             }
 
             val recentGames = recentRepo.loadRecentGames(maxItems = 18, allowPrivilegedIpc = true)
+            var syncedMeta: GameOverlayMetadata? = null
+            var syncedHero: ImageBitmap? = null
+            var syncedLogo: ImageBitmap? = null
+            var syncedIcon: ImageBitmap? = null
+            if (resolvedActiveApp.isLauncher && recentGames.isNotEmpty()) {
+                val topRecent = recentGames.first()
+                playtimeTracker.syncLastPlayedFromRecentItem(topRecent)
+                if (topRecent.gameKey != refinedMeta.gameKey ||
+                    !refinedMeta.isLastPlayedPreview ||
+                    topRecent.totalPlaytimeMs > refinedMeta.totalPlaytimeMs
+                ) {
+                    syncedMeta = GameOverlayMetadata(
+                        gameKey = topRecent.gameKey,
+                        title = topRecent.title,
+                        subtitle = topRecent.subtitle,
+                        platformBadge = topRecent.platformBadge,
+                        isLiveGame = false,
+                        isLastPlayedPreview = true,
+                        media = topRecent.media,
+                        currentSessionMs = 0L,
+                        totalPlaytimeMs = topRecent.totalPlaytimeMs
+                    )
+                    syncedHero = CocoonBitmapLoader.loadImageBitmap(topRecent.media.heroFile, maxWidth = 960, maxHeight = 540)
+                    syncedLogo = CocoonBitmapLoader.loadImageBitmap(topRecent.media.logoFile, maxWidth = 520, maxHeight = 220)
+                    syncedIcon = CocoonBitmapLoader.loadImageBitmap(topRecent.media.iconFile, maxWidth = 192, maxHeight = 192)
+                }
+            }
             val pinnedApps = recentRepo.loadPinnedApps()
             val recentThumbs = mutableMapOf<String, ImageBitmap>()
             recentGames.forEach { item ->
@@ -478,11 +511,16 @@ class SilkOverlayWindowManager(
             )
             mainHandler.post {
                 if (isShowing) {
-                    uiState.value = uiState.value.copy(
+                    val cur = uiState.value
+                    uiState.value = cur.copy(
                         recentGames = recentGames,
                         recentGameBitmaps = recentThumbs,
                         pinnedApps = pinnedApps,
-                        appIconBitmaps = uiState.value.appIconBitmaps + appIcons
+                        appIconBitmaps = cur.appIconBitmaps + appIcons,
+                        gameMeta = syncedMeta ?: cur.gameMeta,
+                        heroBitmap = if (syncedMeta != null) syncedHero else cur.heroBitmap,
+                        logoBitmap = if (syncedMeta != null) syncedLogo else cur.logoBitmap,
+                        cocoonIconBitmap = if (syncedMeta != null) syncedIcon else cur.cocoonIconBitmap
                     )
                 }
             }
@@ -808,7 +846,14 @@ class SilkOverlayWindowManager(
     fun applyConfigLive(config: OverlayConfig) {
         mainHandler.post {
             if (!isShowing) return@post
-            uiState.value = uiState.value.copy(config = config)
+            val cur = uiState.value
+            val validTabs = config.enabledOverlayTabs()
+            val safeTab = if (cur.selectedTab in validTabs) cur.selectedTab else OverlayTab.NOW_PLAYING
+            uiState.value = cur.copy(
+                config = config,
+                selectedTab = safeTab,
+                clockText = formatClock(config)
+            )
             updateWindowBlurAndDim(windowManager, rootView, layoutParams, config)
             updateWindowBlurAndDim(bottomWindowManager, bottomRootView, bottomLayoutParams, config)
         }
@@ -821,9 +866,10 @@ class SilkOverlayWindowManager(
         config: OverlayConfig
     ) {
         if (wm == null || view == null || lp == null) return
-        lp.blurBehindRadius = config.blurRadiusPx
-        lp.dimAmount = (config.dimPercent / 100f).coerceIn(0f, 0.75f)
-        if (config.blurRadiusPx > 0) {
+        val wantsBlur = config.blurRadiusPx > 0 && config.backdropMode != com.thor.silkoverlay.system.OverlayBackdropMode.OLED_BLACK
+        lp.blurBehindRadius = if (wantsBlur) config.blurRadiusPx else 0
+        lp.dimAmount = if (config.backdropMode == com.thor.silkoverlay.system.OverlayBackdropMode.OLED_BLACK) 0f else (config.dimPercent / 100f).coerceIn(0f, 0.75f)
+        if (wantsBlur) {
             lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
         } else {
             lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
@@ -1001,7 +1047,9 @@ class SilkOverlayWindowManager(
             }
             GlobalShortcutAction.MUSIC_PLAY_PAUSE -> {
                 soundEngine.play(UiSoundEvent.SELECT)
-                musicController.onOverlayOpened()
+                if (config.showMusicTab) {
+            musicController.onOverlayOpened()
+        }
                 musicController.togglePlayPause()
                 shortcutHud.showMessage(overlayContext, useAccessibilityType, resCtx.getString(R.string.hud_music_toggle), accentArgb)
             }
@@ -1097,7 +1145,8 @@ class SilkOverlayWindowManager(
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
-        if (config.blurRadiusPx > 0) {
+        val wantsBlur = config.blurRadiusPx > 0 && config.backdropMode != com.thor.silkoverlay.system.OverlayBackdropMode.OLED_BLACK
+        if (wantsBlur) {
             flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
         }
 
@@ -1109,8 +1158,8 @@ class SilkOverlayWindowManager(
             PixelFormat.TRANSLUCENT
         ).apply {
             title = "SilkCocoonOverlay"
-            dimAmount = (config.dimPercent / 100f).coerceIn(0f, 0.75f)
-            blurBehindRadius = config.blurRadiusPx
+            dimAmount = if (config.backdropMode == com.thor.silkoverlay.system.OverlayBackdropMode.OLED_BLACK) 0f else (config.dimPercent / 100f).coerceIn(0f, 0.75f)
+            blurBehindRadius = if (wantsBlur) config.blurRadiusPx else 0
             layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
@@ -1121,7 +1170,8 @@ class SilkOverlayWindowManager(
             WindowManager.LayoutParams.FLAG_DIM_BEHIND or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
-        if (config.blurRadiusPx > 0) {
+        val wantsBlur = config.blurRadiusPx > 0 && config.backdropMode != com.thor.silkoverlay.system.OverlayBackdropMode.OLED_BLACK
+        if (wantsBlur) {
             flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
         }
 
@@ -1136,8 +1186,8 @@ class SilkOverlayWindowManager(
             gravity = Gravity.TOP or Gravity.START
             x = 0
             y = 0
-            dimAmount = (config.dimPercent / 100f).coerceIn(0f, 0.75f)
-            blurBehindRadius = config.blurRadiusPx
+            dimAmount = if (config.backdropMode == com.thor.silkoverlay.system.OverlayBackdropMode.OLED_BLACK) 0f else (config.dimPercent / 100f).coerceIn(0f, 0.75f)
+            blurBehindRadius = if (wantsBlur) config.blurRadiusPx else 0
             layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
@@ -2187,13 +2237,15 @@ class SilkOverlayWindowManager(
     }
 
     private fun cycleTab(delta: Int, keepTabBarFocus: Boolean = false) {
-        val tabs = OverlayTab.entries
+        val tabs = uiState.value.config.enabledOverlayTabs()
+        if (tabs.size <= 1) return
         val cur = tabs.indexOf(uiState.value.selectedTab).coerceAtLeast(0)
         val next = (cur + delta + tabs.size) % tabs.size
         selectTab(tabs[next], fromTouch = false, keepTabBarFocus = keepTabBarFocus)
     }
 
     private fun selectTab(tab: OverlayTab, fromTouch: Boolean, keepTabBarFocus: Boolean = false) {
+        if (tab !in uiState.value.config.enabledOverlayTabs()) return
         homeQuitHoldController.reset()
         val prev = uiState.value
         if (prev.selectedTab != tab) {
@@ -3038,7 +3090,7 @@ class SilkOverlayWindowManager(
             batteryPercent = readBatteryPercent(),
             isCharging = readIsCharging(),
             isWifiConnected = readWifiConnected(),
-            clockText = timeFormatter.format(Date())
+            clockText = formatClock(uiState.value.config)
         )
     }
 

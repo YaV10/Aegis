@@ -498,4 +498,72 @@
     <string name="wt_status_media">Accès média universel</string>
     <string name="wt_status_cocoon_folder">Dossier Cocoon (médias ROMs)</string>
     <string name="wt_cocoon_note">Cocoon est requis pour les jaquettes et la détection des ROMs. Tout le reste fonctionne seul.</string>
+
+    <!-- v1.1.0 Lot 1: Modular Overlay & Optional Tabs -->
+    <string name="settings_overlay_enabled_title">Activer l\'overlay / Dock</string>
+    <string name="settings_overlay_enabled_sub">Désactivez pour utiliser Aegis uniquement pour les raccourcis manette</string>
+    <string name="settings_overlay_tabs_label">Onglets visibles dans l\'overlay</string>
+    <string name="settings_tab_music_toggle">Onglet Musique &amp; mini lecteur</string>
+    <string name="settings_tab_music_sub">Affiche les contrôles musique et la carte 1/3 sur En cours</string>
+    <string name="settings_tab_shortcuts_toggle">Onglet Raccourcis &amp; Jeux récents</string>
+    <string name="settings_tab_shortcuts_sub">Lancement rapide des jeux récents et applis épinglées</string>
+    <string name="settings_tab_tasks_toggle">Onglet Gestionnaire des tâches</string>
+    <string name="settings_tab_tasks_sub">Jauge RAM et gestion des applis en arrière-plan</string>
+
+    <!-- v1.1.0 Lot 2: Universal Music Engine -->
+    <string name="music_media_keys_hint">Touches média prêtes — activez l\'accès média universel dans Aegis pour les titres et pochettes.</string>
+
+    <!-- v1.1.0 Lot 3: Multi-Frontend (Cocoon / ES-DE / iiSU / Standalone) -->
+    <string name="frontend_section_label">Frontend (jaquettes &amp; ROMs récentes)</string>
+    <string name="frontend_cocoon">Cocoon</string>
+    <string name="frontend_esde">ES-DE</string>
+    <string name="frontend_iisu">iiSU</string>
+    <string name="frontend_none">Aucun</string>
+    <string name="frontend_folder_btn">Dossier Frontend</string>
+    <string name="frontend_folder_status">Dossier frontend (%s)</string>
+    <string name="frontend_standalone_note">Mode Android autonome — aucun dossier frontend requis.</string>
+    <string name="frontend_folder_note">Choisissez votre dossier %s (mémoire interne ou carte SD) pour les bannières, logos et récents.</string>
+
+    <!-- v1.1.0 Lot 4: Look & Feel Overhaul -->
+    <string name="accent_custom">Perso</string>
+    <string name="look_surface_label">Matériau des surfaces</string>
+    <string name="look_surface_glass">Verre</string>
+    <string name="look_surface_solid">Solide</string>
+    <string name="look_rim_label">Reflet de bordure</string>
+    <string name="look_cursor_label">Style du curseur</string>
+    <string name="look_cursor_static">Fixe</string>
+    <string name="look_cursor_animated">Animé</string>
+    <string name="look_cursor_glow">Halo</string>
+    <string name="look_cursor_thickness">Épaisseur du curseur</string>
+    <string name="look_corner_label">Arrondi des panneaux</string>
+    <string name="look_corner_compact">Compact</string>
+    <string name="look_corner_standard">Standard</string>
+    <string name="look_corner_rounded">Arrondi</string>
+    <string name="look_backdrop_label">Fond de l\'overlay</string>
+    <string name="look_backdrop_live">Flou live</string>
+    <string name="look_backdrop_hero">Hero du jeu</string>
+    <string name="look_backdrop_oled">Noir OLED</string>
+    <string name="look_anim_label">Vitesse d\'animation</string>
+    <string name="look_anim_normal">Normale</string>
+    <string name="look_anim_fast">Rapide</string>
+    <string name="look_anim_instant">Instantanée</string>
+    <string name="look_legend_toggle">Afficher l\'aide manette</string>
+    <string name="look_legend_sub">Affiche les raccourcis de touches en bas de l\'overlay</string>
+    <string name="look_clock24_toggle">Horloge 24h</string>
+    <string name="look_clock24_sub">Utiliser le format 24h au lieu de AM/PM</string>
+    <string name="look_custom_title">Couleur d\'accent personnalisée</string>
+    <string name="look_custom_hue">Teinte (Hue)</string>
+    <string name="look_custom_sat">Saturation</string>
+    <string name="look_custom_bright">Luminosité</string>
+    <string name="look_custom_hex">Code Hex</string>
+    <string name="look_custom_apply">Appliquer</string>
+    <string name="look_preset_title">Partage de thème</string>
+    <string name="look_preset_copy">Copier le code</string>
+    <string name="look_preset_import">Importer un code</string>
+    <string name="look_preset_copied">Code du thème copié !</string>
+    <string name="look_preset_import_title">Importer un thème</string>
+    <string name="look_preset_import_hint">Collez un code AEGIS-1:... ci-dessous</string>
+    <string name="look_preset_paste">Coller</string>
+    <string name="look_preset_applied">Thème appliqué !</string>
+    <string name="look_preset_invalid">Code de thème invalide</string>
 </resources>

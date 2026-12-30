@@ -1,9 +1,14 @@
 package com.thor.silkoverlay.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.thor.silkoverlay.system.FocusCursorStyle
 import com.thor.silkoverlay.ui.theme.CocoonTheme
 import com.thor.silkoverlay.ui.theme.PoppinsFamily
 import kotlin.math.roundToInt
@@ -72,11 +78,14 @@ fun Modifier.cocoonBevelSurface(
     shadowOverride: Color? = null
 ): Modifier = composed {
     val palette = CocoonTheme.palette
-    val shape = RoundedCornerShape(cornerRadius)
+    val effectiveCorner = if (cornerRadius >= 900.dp) cornerRadius else cornerRadius * palette.cornerScale
+    val shape = RoundedCornerShape(effectiveCorner)
     val fillBrush = backgroundBrush ?: palette.cardBrush
-    val topHighlight = highlightOverride ?: palette.innerHighlight
+    val baseHighlight = highlightOverride ?: palette.innerHighlight
+    val topHighlight = baseHighlight.copy(alpha = (baseHighlight.alpha * palette.rimHighlightScale).coerceIn(0f, 1f))
     val bottomShadow = shadowOverride ?: palette.innerShadow
     val focusStrokeBrush = if (isDanger) palette.dangerBrush else palette.accentBrush
+    val cursorStyle = palette.focusCursorStyle
 
     val focusScale by animateFloatAsState(
         targetValue = if (isFocused) 1.035f else 1f,
@@ -92,6 +101,22 @@ fun Modifier.cocoonBevelSurface(
         animationSpec = spring(stiffness = Spring.StiffnessMedium),
         label = "cocoonFocusAlpha"
     )
+
+    val pulseAlpha = if (isFocused && cursorStyle == FocusCursorStyle.OUTLINED_ANIMATED) {
+        val infinite = rememberInfiniteTransition(label = "focusPulse")
+        val p by infinite.animateFloat(
+            initialValue = 0.72f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(850),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "focusPulseAlpha"
+        )
+        p
+    } else {
+        1f
+    }
 
     this
         .scale(focusScale)
@@ -109,10 +134,10 @@ fun Modifier.cocoonBevelSurface(
         .background(fillBrush)
         .drawWithContent {
             drawContent()
-            val radiusPx = cornerRadius.toPx()
+            val radiusPx = effectiveCorner.toPx()
             val strokePx = 1.25.dp.toPx()
 
-            // Top specular bevel + bottom inner shadow (Cocoon --meta-inner-z500 signature)
+            // Top specular bevel + bottom inner shadow (scaled by rim highlight preference)
             val bevelBrush = Brush.verticalGradient(
                 0f to topHighlight,
                 0.28f to Color.Transparent,
@@ -128,23 +153,35 @@ fun Modifier.cocoonBevelSurface(
             )
 
             // Subtle top glass sheen line
-            drawLine(
-                color = topHighlight.copy(alpha = topHighlight.alpha * 0.85f),
-                start = Offset(radiusPx * 0.8f, strokePx),
-                end = Offset(size.width - radiusPx * 0.8f, strokePx),
-                strokeWidth = 1.dp.toPx()
-            )
+            if (palette.rimHighlightScale > 0.05f) {
+                drawLine(
+                    color = topHighlight.copy(alpha = (topHighlight.alpha * 0.85f).coerceIn(0f, 1f)),
+                    start = Offset(radiusPx * 0.8f, strokePx),
+                    end = Offset(size.width - radiusPx * 0.8f, strokePx),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
 
-            // Active gamepad focus ring
+            // Active gamepad focus ring (Static / Animated Pulse / Soft Glow)
             if (focusAlpha > 0.01f) {
-                val ringWidth = 2.4.dp.toPx()
+                val effectiveFocusAlpha = (focusAlpha * pulseAlpha).coerceIn(0f, 1f)
+                if (cursorStyle == FocusCursorStyle.SOFT_GLOW) {
+                    drawRoundRect(
+                        color = (if (isDanger) palette.dangerEnd else palette.accentEnd).copy(alpha = 0.14f * effectiveFocusAlpha),
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = CornerRadius(radiusPx, radiusPx)
+                    )
+                }
+                val baseRingDp = if (cursorStyle == FocusCursorStyle.SOFT_GLOW) 3.0.dp else 2.4.dp
+                val ringWidth = (baseRingDp * palette.cursorThicknessScale).toPx()
                 drawRoundRect(
                     brush = focusStrokeBrush,
                     topLeft = Offset(ringWidth / 2f, ringWidth / 2f),
                     size = Size(size.width - ringWidth, size.height - ringWidth),
                     cornerRadius = CornerRadius(radiusPx, radiusPx),
                     style = Stroke(width = ringWidth),
-                    alpha = focusAlpha
+                    alpha = effectiveFocusAlpha
                 )
             }
         }

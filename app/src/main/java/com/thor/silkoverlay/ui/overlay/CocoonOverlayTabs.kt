@@ -98,8 +98,10 @@ fun CocoonTopTabSwitcher(
     onSelectTab: (OverlayTab) -> Unit,
     modifier: Modifier = Modifier,
     compactLabel: Boolean = false,
-    isMusicPlaying: Boolean = false
+    isMusicPlaying: Boolean = false,
+    visibleTabs: List<OverlayTab> = OverlayTab.entries
 ) {
+    if (visibleTabs.size <= 1) return
     val palette = CocoonTheme.palette
     Row(
         modifier = modifier
@@ -114,7 +116,7 @@ fun CocoonTopTabSwitcher(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        OverlayTab.entries.forEach { tab ->
+        visibleTabs.forEach { tab ->
             val selected = tab == selectedTab
             val textColor by animateColorAsState(
                 targetValue = if (selected) palette.onAccent else palette.textSecondary,

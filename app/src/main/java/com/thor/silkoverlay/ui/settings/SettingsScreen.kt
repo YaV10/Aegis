@@ -45,6 +45,8 @@ import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -69,6 +71,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -79,22 +83,30 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.annotation.StringRes
 import com.thor.silkoverlay.R
+import com.thor.silkoverlay.cocoon.FrontendType
 import com.thor.silkoverlay.music.DiscoveredMusicPlayer
 import com.thor.silkoverlay.music.MusicPlayerDiscovery
+import com.thor.silkoverlay.system.AccentColorExtractor
+import com.thor.silkoverlay.system.AnimationSpeed
 import com.thor.silkoverlay.system.AppLanguage
 import com.thor.silkoverlay.system.CocoonAccentPalette
 import com.thor.silkoverlay.system.CocoonSoundEngine
 import com.thor.silkoverlay.system.CocoonSoundPack
 import com.thor.silkoverlay.system.CocoonThemeMode
 import com.thor.silkoverlay.system.ControlButtonPair
+import com.thor.silkoverlay.system.CornerStyle
 import com.thor.silkoverlay.system.DynamicAccentColors
+import com.thor.silkoverlay.system.FocusCursorStyle
 import com.thor.silkoverlay.system.GlobalShortcutAction
 import com.thor.silkoverlay.system.GlobalShortcutBinding
 import com.thor.silkoverlay.system.HomeActivationMode
+import com.thor.silkoverlay.system.OverlayBackdropMode
 import com.thor.silkoverlay.system.OverlayConfig
 import com.thor.silkoverlay.system.PairAssignableFunction
 import com.thor.silkoverlay.system.ShortcutModifier
 import com.thor.silkoverlay.system.ShortcutTrigger
+import com.thor.silkoverlay.system.SurfaceMaterial
+import com.thor.silkoverlay.system.ThemePresetCodec
 import com.thor.silkoverlay.system.UiSoundEvent
 import com.thor.silkoverlay.ui.components.CocoonActionCard
 import com.thor.silkoverlay.ui.components.CocoonPillBadge
@@ -162,12 +174,22 @@ fun SettingsScreen(
         themeMode = config.themeMode,
         accentPalette = config.accentPalette,
         dimPercent = config.dimPercent,
-        dynamicAccent = dynamicAccent
+        dynamicAccent = dynamicAccent,
+        customAccentHex = config.customAccentHex,
+        surfaceMaterial = config.surfaceMaterial,
+        rimHighlightPercent = config.rimHighlightPercent,
+        focusCursorStyle = config.focusCursorStyle,
+        cursorThicknessPercent = config.cursorThicknessPercent,
+        cornerStyle = config.cornerStyle
     ) {
         val palette = CocoonTheme.palette
+        val clipboard = LocalClipboardManager.current
         var selectedTab by remember { mutableStateOf(AegisSettingsTab.GENERAL) }
         var editingShortcut by remember { mutableStateOf<GlobalShortcutBinding?>(null) }
         var showIgnoredAppsDialog by remember { mutableStateOf(false) }
+        var showCustomAccentDialog by remember { mutableStateOf(false) }
+        var showImportPresetDialog by remember { mutableStateOf(false) }
+        var presetFeedback by remember { mutableStateOf<String?>(null) }
 
         val showTccToggle = readiness.mappingServiceInstalled || readiness.pServerAvailable
 
@@ -187,6 +209,8 @@ fun SettingsScreen(
             config.hasDefaultButtonPairs(),
             config.globalShortcutsEnabled,
             config.hasDefaultGlobalShortcuts(),
+            config.overlayEnabled,
+            config.showMusicTab,
             soundPacks,
             musicPlayerIds
         ) {
@@ -199,7 +223,9 @@ fun SettingsScreen(
                 soundPackIds = soundPacks.map { it.id },
                 hasSecondaryDisplay = readiness.hasSecondaryDisplay,
                 showTccToggle = showTccToggle,
-                musicPlayerIds = musicPlayerIds
+                musicPlayerIds = musicPlayerIds,
+                overlayEnabled = config.overlayEnabled,
+                showMusicTab = config.showMusicTab
             )
         }
 
@@ -224,7 +250,9 @@ fun SettingsScreen(
                     soundPackIds = soundPacks.map { it.id },
                     hasSecondaryDisplay = readiness.hasSecondaryDisplay,
                     showTccToggle = showTccToggle,
-                    musicPlayerIds = musicPlayerIds
+                    musicPlayerIds = musicPlayerIds,
+                    overlayEnabled = config.overlayEnabled,
+                    showMusicTab = config.showMusicTab
                 ).firstNodeId()
             }
         }
@@ -242,6 +270,20 @@ fun SettingsScreen(
                     val next = (config.dimPercent + deltaStep * 2).coerceIn(10, 65)
                     if (next != config.dimPercent) {
                         onUpdateConfig { it.copy(dimPercent = next) }
+                        onPlaySound(if (deltaStep > 0) UiSoundEvent.SLIDER_UP else UiSoundEvent.SLIDER_DOWN)
+                    }
+                }
+                AegisSettingsNav.APP_SLIDER_RIM -> {
+                    val next = (config.rimHighlightPercent + deltaStep * 5).coerceIn(0, 100)
+                    if (next != config.rimHighlightPercent) {
+                        onUpdateConfig { it.copy(rimHighlightPercent = next) }
+                        onPlaySound(if (deltaStep > 0) UiSoundEvent.SLIDER_UP else UiSoundEvent.SLIDER_DOWN)
+                    }
+                }
+                AegisSettingsNav.APP_SLIDER_CURSOR_W -> {
+                    val next = (config.cursorThicknessPercent + deltaStep * 5).coerceIn(50, 150)
+                    if (next != config.cursorThicknessPercent) {
+                        onUpdateConfig { it.copy(cursorThicknessPercent = next) }
                         onPlaySound(if (deltaStep > 0) UiSoundEvent.SLIDER_UP else UiSoundEvent.SLIDER_DOWN)
                     }
                 }
@@ -263,6 +305,22 @@ fun SettingsScreen(
                 AegisSettingsNav.GEN_COCOON_FOLDER -> onPickCocoonFolder()
                 AegisSettingsNav.GEN_PERM_BATTERY -> onRequestBatteryOptimization()
                 AegisSettingsNav.GEN_PERM_MEDIA -> onOpenMediaAccessSettings()
+                AegisSettingsNav.GEN_OVERLAY_ENABLED -> {
+                    onPlaySound(if (!config.overlayEnabled) UiSoundEvent.TOGGLE_ON else UiSoundEvent.TOGGLE_OFF)
+                    onUpdateConfig { it.copy(overlayEnabled = !it.overlayEnabled) }
+                }
+                AegisSettingsNav.GEN_TAB_MUSIC -> {
+                    onPlaySound(if (!config.showMusicTab) UiSoundEvent.TOGGLE_ON else UiSoundEvent.TOGGLE_OFF)
+                    onUpdateConfig { it.copy(showMusicTab = !it.showMusicTab) }
+                }
+                AegisSettingsNav.GEN_TAB_SHORTCUTS -> {
+                    onPlaySound(if (!config.showShortcutsTab) UiSoundEvent.TOGGLE_ON else UiSoundEvent.TOGGLE_OFF)
+                    onUpdateConfig { it.copy(showShortcutsTab = !it.showShortcutsTab) }
+                }
+                AegisSettingsNav.GEN_TAB_TASKS -> {
+                    onPlaySound(if (!config.showTasksTab) UiSoundEvent.TOGGLE_ON else UiSoundEvent.TOGGLE_OFF)
+                    onUpdateConfig { it.copy(showTasksTab = !it.showTasksTab) }
+                }
                 AegisSettingsNav.GEN_DUAL_SCREEN -> {
                     onPlaySound(if (!config.dualScreenOverlayEnabled) UiSoundEvent.TOGGLE_ON else UiSoundEvent.TOGGLE_OFF)
                     onUpdateConfig { it.copy(dualScreenOverlayEnabled = !it.dualScreenOverlayEnabled) }
@@ -315,6 +373,24 @@ fun SettingsScreen(
                     onPlaySound(UiSoundEvent.SELECT)
                     onUpdateConfig { it.copy(accentPalette = CocoonAccentPalette.DYNAMIC) }
                 }
+                AegisSettingsNav.APP_LEGEND_TOGGLE -> {
+                    onPlaySound(if (!config.showControllerLegend) UiSoundEvent.TOGGLE_ON else UiSoundEvent.TOGGLE_OFF)
+                    onUpdateConfig { it.copy(showControllerLegend = !it.showControllerLegend) }
+                }
+                AegisSettingsNav.APP_CLOCK24_TOGGLE -> {
+                    onPlaySound(if (!config.use24HourClock) UiSoundEvent.TOGGLE_ON else UiSoundEvent.TOGGLE_OFF)
+                    onUpdateConfig { it.copy(use24HourClock = !it.use24HourClock) }
+                }
+                AegisSettingsNav.APP_PRESET_COPY -> {
+                    val code = ThemePresetCodec.encode(config)
+                    clipboard.setText(AnnotatedString(code))
+                    presetFeedback = code
+                    onPlaySound(UiSoundEvent.SELECT)
+                }
+                AegisSettingsNav.APP_PRESET_IMPORT -> {
+                    onPlaySound(UiSoundEvent.OPEN_MODAL)
+                    showImportPresetDialog = true
+                }
                 AegisSettingsNav.APP_SFX_TOGGLE -> {
                     onPlaySound(if (!config.uiSoundsEnabled) UiSoundEvent.TOGGLE_ON else UiSoundEvent.TOGGLE_OFF)
                     onUpdateConfig { it.copy(uiSoundsEnabled = !it.uiSoundsEnabled) }
@@ -325,6 +401,11 @@ fun SettingsScreen(
                         val nextLang = AppLanguage.fromId(nodeId.removePrefix(AegisSettingsNav.GEN_LANG_PREFIX))
                         onPlaySound(UiSoundEvent.SELECT)
                         onChangeLanguage(nextLang)
+                    }
+                    nodeId.startsWith(AegisSettingsNav.GEN_FRONTEND_PREFIX) -> {
+                        val nextFt = FrontendType.fromId(nodeId.removePrefix(AegisSettingsNav.GEN_FRONTEND_PREFIX))
+                        onPlaySound(UiSoundEvent.SELECT)
+                        onUpdateConfig { it.copy(frontendType = nextFt, cocoonFolderPath = "") }
                     }
                     nodeId.startsWith(AegisSettingsNav.GEN_MUSIC_PREFIX) -> {
                         val pkg = nodeId.removePrefix(AegisSettingsNav.GEN_MUSIC_PREFIX)
@@ -369,6 +450,34 @@ fun SettingsScreen(
                         val acc = CocoonAccentPalette.fromId(nodeId.removePrefix(AegisSettingsNav.APP_ACCENT_PREFIX))
                         onPlaySound(UiSoundEvent.SELECT)
                         onUpdateConfig { it.copy(accentPalette = acc) }
+                        if (acc == CocoonAccentPalette.CUSTOM) {
+                            showCustomAccentDialog = true
+                        }
+                    }
+                    nodeId.startsWith(AegisSettingsNav.APP_SURFACE_PREFIX) -> {
+                        val m = SurfaceMaterial.fromId(nodeId.removePrefix(AegisSettingsNav.APP_SURFACE_PREFIX))
+                        onPlaySound(UiSoundEvent.SELECT)
+                        onUpdateConfig { it.copy(surfaceMaterial = m) }
+                    }
+                    nodeId.startsWith(AegisSettingsNav.APP_CURSOR_PREFIX) -> {
+                        val s = FocusCursorStyle.fromId(nodeId.removePrefix(AegisSettingsNav.APP_CURSOR_PREFIX))
+                        onPlaySound(UiSoundEvent.SELECT)
+                        onUpdateConfig { it.copy(focusCursorStyle = s) }
+                    }
+                    nodeId.startsWith(AegisSettingsNav.APP_CORNER_PREFIX) -> {
+                        val c = CornerStyle.fromId(nodeId.removePrefix(AegisSettingsNav.APP_CORNER_PREFIX))
+                        onPlaySound(UiSoundEvent.SELECT)
+                        onUpdateConfig { it.copy(cornerStyle = c) }
+                    }
+                    nodeId.startsWith(AegisSettingsNav.APP_BACKDROP_PREFIX) -> {
+                        val b = OverlayBackdropMode.fromId(nodeId.removePrefix(AegisSettingsNav.APP_BACKDROP_PREFIX))
+                        onPlaySound(UiSoundEvent.SELECT)
+                        onUpdateConfig { it.copy(backdropMode = b) }
+                    }
+                    nodeId.startsWith(AegisSettingsNav.APP_ANIM_PREFIX) -> {
+                        val a = AnimationSpeed.fromId(nodeId.removePrefix(AegisSettingsNav.APP_ANIM_PREFIX))
+                        onPlaySound(UiSoundEvent.SELECT)
+                        onUpdateConfig { it.copy(animationSpeed = a) }
                     }
                     nodeId.startsWith(AegisSettingsNav.APP_SFX_PACK_PREFIX) -> {
                         val packId = nodeId.removePrefix(AegisSettingsNav.APP_SFX_PACK_PREFIX)
@@ -384,7 +493,9 @@ fun SettingsScreen(
         }
 
         onRegisterKeyHandler { event ->
-            if (editingShortcut != null || showIgnoredAppsDialog) return@onRegisterKeyHandler false
+            if (editingShortcut != null || showIgnoredAppsDialog || showCustomAccentDialog || showImportPresetDialog) {
+                return@onRegisterKeyHandler false
+            }
             val isDown = event.action == KeyEvent.ACTION_DOWN
             if (!isDown) return@onRegisterKeyHandler false
 
@@ -729,7 +840,23 @@ fun SettingsScreen(
                             soundPacks = soundPacks,
                             focusedNodeId = currentNodeId,
                             isEditingSlider = isEditingSlider,
+                            presetCopied = presetFeedback != null,
                             onPreviewSoundPack = onPreviewSoundPack,
+                            onOpenCustomAccent = {
+                                onUpdateConfig { it.copy(accentPalette = CocoonAccentPalette.CUSTOM) }
+                                onPlaySound(UiSoundEvent.OPEN_MODAL)
+                                showCustomAccentDialog = true
+                            },
+                            onCopyPreset = {
+                                val code = ThemePresetCodec.encode(config)
+                                clipboard.setText(AnnotatedString(code))
+                                presetFeedback = code
+                                onPlaySound(UiSoundEvent.SELECT)
+                            },
+                            onOpenImportPreset = {
+                                onPlaySound(UiSoundEvent.OPEN_MODAL)
+                                showImportPresetDialog = true
+                            },
                             onUpdateConfig = onUpdateConfig
                         )
                     }
@@ -794,6 +921,42 @@ fun SettingsScreen(
                         onUpdateConfig { it.toggleIgnoredShortcutPackage(pkg) }
                     },
                     onDismiss = { showIgnoredAppsDialog = false }
+                )
+            }
+
+            if (showCustomAccentDialog) {
+                CustomAccentDialog(
+                    initialHex = config.customAccentHex,
+                    onDismiss = { showCustomAccentDialog = false },
+                    onApply = { hex ->
+                        onPlaySound(UiSoundEvent.SELECT)
+                        onUpdateConfig {
+                            it.copy(
+                                accentPalette = CocoonAccentPalette.CUSTOM,
+                                customAccentHex = hex
+                            )
+                        }
+                        showCustomAccentDialog = false
+                    }
+                )
+            }
+
+            if (showImportPresetDialog) {
+                ThemeImportDialog(
+                    clipboardText = clipboard.getText()?.text.orEmpty(),
+                    onDismiss = { showImportPresetDialog = false },
+                    onImport = { code ->
+                        val applied = ThemePresetCodec.apply(code, config)
+                        if (applied != null) {
+                            onPlaySound(UiSoundEvent.SELECT)
+                            onUpdateConfig { applied }
+                            presetFeedback = null
+                            showImportPresetDialog = false
+                            true
+                        } else {
+                            false
+                        }
+                    }
                 )
             }
         }
@@ -867,28 +1030,60 @@ private fun GeneralTabContent(
                     )
                 }
 
+                val activeFrontend = config.frontendType
+                val activeFrontendLabel = stringResource(activeFrontend.labelRes)
                 Text(
-                    text = stringResource(R.string.settings_cocoon_required_note),
+                    text = stringResource(R.string.frontend_section_label),
                     style = CocoonTheme.typography.caption,
                     color = palette.textMuted
                 )
-
-                val folderLabel = when {
-                    !readiness.hasAllFilesPermission -> stringResource(R.string.settings_cocoon_folder_need_files, readiness.cocoonFolderPath)
-                    readiness.hasCocoonStorageAccess -> stringResource(R.string.settings_cocoon_folder_connected, readiness.cocoonFolderPath)
-                    else -> stringResource(R.string.settings_cocoon_folder_missing, readiness.cocoonFolderPath)
-                }
-                CocoonPillBadge(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    backgroundColor = palette.insetFill
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    FrontendType.entries.forEach { ft ->
+                        SelectableChip(
+                            label = stringResource(ft.labelRes),
+                            selected = config.frontendType == ft,
+                            isFocused = focusedNodeId == "${AegisSettingsNav.GEN_FRONTEND_PREFIX}${ft.id}",
+                            onClick = {
+                                onUpdateConfig { it.copy(frontendType = ft, cocoonFolderPath = "") }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                if (activeFrontend == FrontendType.NONE) {
                     Text(
-                        text = folderLabel,
+                        text = stringResource(R.string.frontend_standalone_note),
                         style = CocoonTheme.typography.caption,
-                        color = if (readiness.hasCocoonStorageAccess) palette.accentStart else palette.textSecondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        color = palette.textMuted
                     )
+                } else {
+                    Text(
+                        text = stringResource(R.string.frontend_folder_note, activeFrontendLabel),
+                        style = CocoonTheme.typography.caption,
+                        color = palette.textMuted
+                    )
+
+                    val folderLabel = when {
+                        !readiness.hasAllFilesPermission -> stringResource(R.string.settings_cocoon_folder_need_files, readiness.cocoonFolderPath)
+                        readiness.hasCocoonStorageAccess -> stringResource(R.string.settings_cocoon_folder_connected, readiness.cocoonFolderPath)
+                        else -> stringResource(R.string.settings_cocoon_folder_missing, readiness.cocoonFolderPath)
+                    }
+                    CocoonPillBadge(
+                        modifier = Modifier.fillMaxWidth(),
+                        backgroundColor = palette.insetFill
+                    ) {
+                        Text(
+                            text = folderLabel,
+                            style = CocoonTheme.typography.caption,
+                            color = if (readiness.hasCocoonStorageAccess) palette.accentStart else palette.textSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 if (!readiness.statusFeedback.isNullOrBlank()) {
@@ -924,7 +1119,7 @@ private fun GeneralTabContent(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         SmallSettingsButton(stringResource(R.string.settings_btn_files), onOpenStorageSettings, focusedNodeId == AegisSettingsNav.GEN_PERM_FILES, Modifier.weight(1f))
-                        SmallSettingsButton(stringResource(R.string.settings_btn_cocoon_folder), onPickCocoonFolder, focusedNodeId == AegisSettingsNav.GEN_COCOON_FOLDER, Modifier.weight(1f))
+                        SmallSettingsButton(stringResource(R.string.frontend_folder_btn), onPickCocoonFolder, focusedNodeId == AegisSettingsNav.GEN_COCOON_FOLDER, Modifier.weight(1f))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -976,56 +1171,91 @@ private fun GeneralTabContent(
                         )
                     }
                 }
-                if (musicPlayers.isNotEmpty()) {
+                ToggleSettingRow(
+                    title = stringResource(R.string.settings_overlay_enabled_title),
+                    subtitle = stringResource(R.string.settings_overlay_enabled_sub),
+                    checked = config.overlayEnabled,
+                    isFocused = focusedNodeId == AegisSettingsNav.GEN_OVERLAY_ENABLED,
+                    onCheckedChange = { v -> onUpdateConfig { it.copy(overlayEnabled = v) } }
+                )
+                if (config.overlayEnabled) {
                     Text(
-                        text = stringResource(R.string.settings_music_source_label),
+                        text = stringResource(R.string.settings_overlay_tabs_label),
                         style = CocoonTheme.typography.caption,
                         color = palette.textMuted
                     )
-                    val sourceItems = listOf(
-                        MusicPlayerDiscovery.AUTO_PACKAGE to stringResource(R.string.settings_music_source_auto)
-                    ) + musicPlayers.map { it.packageName to it.label }
-                    sourceItems.chunked(3).forEach { chunk ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            chunk.forEach { (pkgId, label) ->
-                                SelectableChip(
-                                    label = label,
-                                    selected = config.preferredMusicPackage == pkgId,
-                                    isFocused = focusedNodeId == "${AegisSettingsNav.GEN_MUSIC_PREFIX}$pkgId",
-                                    onClick = { onUpdateConfig { it.copy(preferredMusicPackage = pkgId) } },
-                                    modifier = Modifier.weight(1f)
-                                )
+                    ToggleSettingRow(
+                        title = stringResource(R.string.settings_tab_music_toggle),
+                        subtitle = stringResource(R.string.settings_tab_music_sub),
+                        checked = config.showMusicTab,
+                        isFocused = focusedNodeId == AegisSettingsNav.GEN_TAB_MUSIC,
+                        onCheckedChange = { v -> onUpdateConfig { it.copy(showMusicTab = v) } }
+                    )
+                    ToggleSettingRow(
+                        title = stringResource(R.string.settings_tab_shortcuts_toggle),
+                        subtitle = stringResource(R.string.settings_tab_shortcuts_sub),
+                        checked = config.showShortcutsTab,
+                        isFocused = focusedNodeId == AegisSettingsNav.GEN_TAB_SHORTCUTS,
+                        onCheckedChange = { v -> onUpdateConfig { it.copy(showShortcutsTab = v) } }
+                    )
+                    ToggleSettingRow(
+                        title = stringResource(R.string.settings_tab_tasks_toggle),
+                        subtitle = stringResource(R.string.settings_tab_tasks_sub),
+                        checked = config.showTasksTab,
+                        isFocused = focusedNodeId == AegisSettingsNav.GEN_TAB_TASKS,
+                        onCheckedChange = { v -> onUpdateConfig { it.copy(showTasksTab = v) } }
+                    )
+                    if (config.showMusicTab && musicPlayers.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.settings_music_source_label),
+                            style = CocoonTheme.typography.caption,
+                            color = palette.textMuted
+                        )
+                        val sourceItems = listOf(
+                            MusicPlayerDiscovery.AUTO_PACKAGE to stringResource(R.string.settings_music_source_auto)
+                        ) + musicPlayers.map { it.packageName to it.label }
+                        sourceItems.chunked(3).forEach { chunk ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                chunk.forEach { (pkgId, label) ->
+                                    SelectableChip(
+                                        label = label,
+                                        selected = config.preferredMusicPackage == pkgId,
+                                        isFocused = focusedNodeId == "${AegisSettingsNav.GEN_MUSIC_PREFIX}$pkgId",
+                                        onClick = { onUpdateConfig { it.copy(preferredMusicPackage = pkgId) } },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                repeat(3 - chunk.size) { Spacer(modifier = Modifier.weight(1f)) }
                             }
-                            repeat(3 - chunk.size) { Spacer(modifier = Modifier.weight(1f)) }
                         }
                     }
-                }
-                if (readiness.hasSecondaryDisplay) {
+                    if (readiness.hasSecondaryDisplay) {
+                        ToggleSettingRow(
+                            title = stringResource(R.string.settings_dual_screen_title),
+                            subtitle = stringResource(R.string.settings_dual_screen_sub),
+                            checked = config.dualScreenOverlayEnabled,
+                            isFocused = focusedNodeId == AegisSettingsNav.GEN_DUAL_SCREEN,
+                            onCheckedChange = { v -> onUpdateConfig { it.copy(dualScreenOverlayEnabled = v) } }
+                        )
+                    }
                     ToggleSettingRow(
-                        title = stringResource(R.string.settings_dual_screen_title),
-                        subtitle = stringResource(R.string.settings_dual_screen_sub),
-                        checked = config.dualScreenOverlayEnabled,
-                        isFocused = focusedNodeId == AegisSettingsNav.GEN_DUAL_SCREEN,
-                        onCheckedChange = { v -> onUpdateConfig { it.copy(dualScreenOverlayEnabled = v) } }
+                        title = stringResource(R.string.settings_confirm_home_title),
+                        subtitle = stringResource(R.string.settings_confirm_home_sub),
+                        checked = config.confirmOnGoHome,
+                        isFocused = focusedNodeId == AegisSettingsNav.GEN_CONFIRM_HOME,
+                        onCheckedChange = { v -> onUpdateConfig { it.copy(confirmOnGoHome = v) } }
+                    )
+                    ToggleSettingRow(
+                        title = stringResource(R.string.settings_confirm_quit_title),
+                        subtitle = stringResource(R.string.settings_confirm_quit_sub),
+                        checked = config.confirmOnQuitGame,
+                        isFocused = focusedNodeId == AegisSettingsNav.GEN_CONFIRM_QUIT,
+                        onCheckedChange = { v -> onUpdateConfig { it.copy(confirmOnQuitGame = v) } }
                     )
                 }
-                ToggleSettingRow(
-                    title = stringResource(R.string.settings_confirm_home_title),
-                    subtitle = stringResource(R.string.settings_confirm_home_sub),
-                    checked = config.confirmOnGoHome,
-                    isFocused = focusedNodeId == AegisSettingsNav.GEN_CONFIRM_HOME,
-                    onCheckedChange = { v -> onUpdateConfig { it.copy(confirmOnGoHome = v) } }
-                )
-                ToggleSettingRow(
-                    title = stringResource(R.string.settings_confirm_quit_title),
-                    subtitle = stringResource(R.string.settings_confirm_quit_sub),
-                    checked = config.confirmOnQuitGame,
-                    isFocused = focusedNodeId == AegisSettingsNav.GEN_CONFIRM_QUIT,
-                    onCheckedChange = { v -> onUpdateConfig { it.copy(confirmOnQuitGame = v) } }
-                )
 
                 Spacer(modifier = Modifier.height(6.dp))
                 SmallSettingsButton(
@@ -1375,15 +1605,25 @@ private fun AppearanceTabContent(
     soundPacks: List<CocoonSoundPack>,
     focusedNodeId: String?,
     isEditingSlider: Boolean,
+    presetCopied: Boolean,
     onPreviewSoundPack: (String) -> Unit,
+    onOpenCustomAccent: () -> Unit,
+    onCopyPreset: () -> Unit,
+    onOpenImportPreset: () -> Unit,
     onUpdateConfig: ((OverlayConfig) -> OverlayConfig) -> Unit
 ) {
     val palette = CocoonTheme.palette
+    val customColors = remember(config.customAccentHex) {
+        AccentColorExtractor.fromCustomArgb(
+            AccentColorExtractor.parseHexColor(config.customAccentHex) ?: 0xFFB64CF2.toInt()
+        )
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(modifier = Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Left column: Theme mode, Glossy Accent Orbs (+ Dynamic & Custom), Surface, Corners, Backdrop, Presets
+        Column(modifier = Modifier.weight(1.08f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsSectionCard(
                 icon = Icons.Rounded.Palette,
                 title = stringResource(R.string.settings_app_theme_title)
@@ -1403,7 +1643,6 @@ private fun AppearanceTabContent(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
                 DynamicAccentBanner(
                     selected = config.accentPalette == CocoonAccentPalette.DYNAMIC,
                     isFocused = focusedNodeId == AegisSettingsNav.APP_ACCENT_DYNAMIC,
@@ -1412,29 +1651,129 @@ private fun AppearanceTabContent(
                 )
 
                 val staticPalettes = CocoonAccentPalette.entries.filterNot { it.isDynamic }
-                staticPalettes.chunked(4).forEach { rowItems ->
+                staticPalettes.chunked(6).forEach { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         rowItems.forEach { accent ->
-                            AccentSwatchChip(
+                            AccentOrb(
                                 accent = accent,
+                                customStartArgb = customColors.startArgb,
+                                customEndArgb = customColors.endArgb,
                                 selected = config.accentPalette == accent,
                                 isFocused = focusedNodeId == "${AegisSettingsNav.APP_ACCENT_PREFIX}${accent.id}",
-                                onClick = { onUpdateConfig { it.copy(accentPalette = accent) } },
-                                modifier = Modifier.weight(1f)
+                                onClick = {
+                                    if (accent.isCustom) {
+                                        onOpenCustomAccent()
+                                    } else {
+                                        onUpdateConfig { it.copy(accentPalette = accent) }
+                                    }
+                                }
                             )
                         }
-                        repeat(4 - rowItems.size) {
-                            Spacer(modifier = Modifier.weight(1f))
+                        repeat(6 - rowItems.size) {
+                            Spacer(modifier = Modifier.size(34.dp))
                         }
                     }
+                }
+
+                if (config.accentPalette == CocoonAccentPalette.CUSTOM) {
+                    SmallSettingsButton(
+                        label = "${stringResource(R.string.accent_custom)} • ${config.customAccentHex}",
+                        onClick = onOpenCustomAccent,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.look_surface_label),
+                    style = CocoonTheme.typography.caption,
+                    color = palette.textMuted
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SurfaceMaterial.entries.forEach { m ->
+                        SelectableChip(
+                            label = stringResource(m.labelRes),
+                            selected = config.surfaceMaterial == m,
+                            isFocused = focusedNodeId == "${AegisSettingsNav.APP_SURFACE_PREFIX}${m.id}",
+                            onClick = { onUpdateConfig { it.copy(surfaceMaterial = m) } },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.look_corner_label),
+                    style = CocoonTheme.typography.caption,
+                    color = palette.textMuted
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CornerStyle.entries.forEach { cs ->
+                        SelectableChip(
+                            label = stringResource(cs.labelRes),
+                            selected = config.cornerStyle == cs,
+                            isFocused = focusedNodeId == "${AegisSettingsNav.APP_CORNER_PREFIX}${cs.id}",
+                            onClick = { onUpdateConfig { it.copy(cornerStyle = cs) } },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.look_backdrop_label),
+                    style = CocoonTheme.typography.caption,
+                    color = palette.textMuted
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OverlayBackdropMode.entries.forEach { bm ->
+                        SelectableChip(
+                            label = stringResource(bm.labelRes),
+                            selected = config.backdropMode == bm,
+                            isFocused = focusedNodeId == "${AegisSettingsNav.APP_BACKDROP_PREFIX}${bm.id}",
+                            onClick = { onUpdateConfig { it.copy(backdropMode = bm) } },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            SettingsSectionCard(
+                icon = Icons.Rounded.AutoAwesome,
+                title = stringResource(R.string.look_preset_title)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SmallSettingsButton(
+                        label = stringResource(if (presetCopied) R.string.look_preset_copied else R.string.look_preset_copy),
+                        isFocused = focusedNodeId == AegisSettingsNav.APP_PRESET_COPY,
+                        onClick = onCopyPreset,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SmallSettingsButton(
+                        label = stringResource(R.string.look_preset_import),
+                        isFocused = focusedNodeId == AegisSettingsNav.APP_PRESET_IMPORT,
+                        onClick = onOpenImportPreset,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
 
-        Column(modifier = Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Right column: Glass options, Focus cursor, Motion/Clock/Legend, SFX
+        Column(modifier = Modifier.weight(0.92f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsSectionCard(
                 icon = Icons.Rounded.Layers,
                 title = stringResource(R.string.settings_app_blur_title)
@@ -1456,6 +1795,77 @@ private fun AppearanceTabContent(
                     isFocused = focusedNodeId == AegisSettingsNav.APP_SLIDER_DIM,
                     isEditing = focusedNodeId == AegisSettingsNav.APP_SLIDER_DIM && isEditingSlider,
                     onValueChange = { v -> onUpdateConfig { it.copy(dimPercent = v.toInt()) } }
+                )
+                SliderSettingRow(
+                    title = stringResource(R.string.look_rim_label),
+                    valueLabel = "${config.rimHighlightPercent}%",
+                    value = config.rimHighlightPercent.toFloat(),
+                    valueRange = 0f..100f,
+                    isFocused = focusedNodeId == AegisSettingsNav.APP_SLIDER_RIM,
+                    isEditing = focusedNodeId == AegisSettingsNav.APP_SLIDER_RIM && isEditingSlider,
+                    onValueChange = { v -> onUpdateConfig { it.copy(rimHighlightPercent = v.toInt()) } }
+                )
+            }
+
+            SettingsSectionCard(
+                icon = Icons.Rounded.Tune,
+                title = stringResource(R.string.look_cursor_label)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FocusCursorStyle.entries.forEach { cs ->
+                        SelectableChip(
+                            label = stringResource(cs.labelRes),
+                            selected = config.focusCursorStyle == cs,
+                            isFocused = focusedNodeId == "${AegisSettingsNav.APP_CURSOR_PREFIX}${cs.id}",
+                            onClick = { onUpdateConfig { it.copy(focusCursorStyle = cs) } },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                SliderSettingRow(
+                    title = stringResource(R.string.look_cursor_thickness),
+                    valueLabel = "${config.cursorThicknessPercent}%",
+                    value = config.cursorThicknessPercent.toFloat(),
+                    valueRange = 50f..150f,
+                    isFocused = focusedNodeId == AegisSettingsNav.APP_SLIDER_CURSOR_W,
+                    isEditing = focusedNodeId == AegisSettingsNav.APP_SLIDER_CURSOR_W && isEditingSlider,
+                    onValueChange = { v -> onUpdateConfig { it.copy(cursorThicknessPercent = v.toInt()) } }
+                )
+                Text(
+                    text = stringResource(R.string.look_anim_label),
+                    style = CocoonTheme.typography.caption,
+                    color = palette.textMuted
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AnimationSpeed.entries.forEach { sp ->
+                        SelectableChip(
+                            label = stringResource(sp.labelRes),
+                            selected = config.animationSpeed == sp,
+                            isFocused = focusedNodeId == "${AegisSettingsNav.APP_ANIM_PREFIX}${sp.id}",
+                            onClick = { onUpdateConfig { it.copy(animationSpeed = sp) } },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                ToggleSettingRow(
+                    title = stringResource(R.string.look_legend_toggle),
+                    subtitle = stringResource(R.string.look_legend_sub),
+                    checked = config.showControllerLegend,
+                    isFocused = focusedNodeId == AegisSettingsNav.APP_LEGEND_TOGGLE,
+                    onCheckedChange = { v -> onUpdateConfig { it.copy(showControllerLegend = v) } }
+                )
+                ToggleSettingRow(
+                    title = stringResource(R.string.look_clock24_toggle),
+                    subtitle = stringResource(R.string.look_clock24_sub),
+                    checked = config.use24HourClock,
+                    isFocused = focusedNodeId == AegisSettingsNav.APP_CLOCK24_TOGGLE,
+                    onCheckedChange = { v -> onUpdateConfig { it.copy(use24HourClock = v) } }
                 )
             }
 
@@ -1502,6 +1912,323 @@ private fun AppearanceTabContent(
                     isFocused = focusedNodeId == AegisSettingsNav.APP_SFX_TEST,
                     onClick = { onPreviewSoundPack(config.soundPackId) },
                     modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AccentOrb(
+    accent: CocoonAccentPalette,
+    customStartArgb: Int,
+    customEndArgb: Int,
+    selected: Boolean,
+    isFocused: Boolean,
+    onClick: () -> Unit
+) {
+    val startCol = if (accent.isCustom) Color(customStartArgb) else Color(accent.startHex)
+    val endCol = if (accent.isCustom) Color(customEndArgb) else Color(accent.endHex)
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(isFocused) {
+        if (isFocused) requester.bringIntoView()
+    }
+    Box(
+        modifier = Modifier
+            .bringIntoViewRequester(requester)
+            .size(38.dp)
+            .clip(CircleShape)
+            .border(
+                width = when {
+                    isFocused -> 2.5.dp
+                    selected -> 2.dp
+                    else -> 0.dp
+                },
+                color = when {
+                    isFocused -> Color.White
+                    selected -> endCol
+                    else -> Color.Transparent
+                },
+                shape = CircleShape
+            )
+            .padding(if (selected || isFocused) 3.dp else 1.dp)
+            .clip(CircleShape)
+            .background(Brush.verticalGradient(listOf(startCol, endCol)))
+            .border(1.dp, Color(0x55FFFFFF), CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (accent.isCustom && !selected) {
+            val sArgb = if (accent.isCustom) customStartArgb else accent.startHex.toInt()
+            val eArgb = if (accent.isCustom) customEndArgb else accent.endHex.toInt()
+            Icon(
+                imageVector = Icons.Rounded.Edit,
+                contentDescription = stringResource(R.string.accent_custom),
+                tint = Color(AccentColorExtractor.chooseOnAccentArgb(sArgb, eArgb)),
+                modifier = Modifier.size(14.dp)
+            )
+        } else if (selected) {
+            Icon(
+                imageVector = if (accent.isCustom) Icons.Rounded.Edit else Icons.Rounded.CheckCircle,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CustomAccentDialog(
+    initialHex: String,
+    onDismiss: () -> Unit,
+    onApply: (String) -> Unit
+) {
+    val palette = CocoonTheme.palette
+    val startArgb = remember(initialHex) {
+        AccentColorExtractor.parseHexColor(initialHex) ?: 0xFFB64CF2.toInt()
+    }
+    val initialHsb = remember(startArgb) { AccentColorExtractor.argbToHsb(startArgb) }
+    var hue by remember { mutableStateOf(initialHsb.first) }
+    var sat by remember { mutableStateOf(initialHsb.second) }
+    var bright by remember { mutableStateOf(initialHsb.third) }
+    var hexText by remember { mutableStateOf(AccentColorExtractor.formatHexColor(startArgb)) }
+
+    val currentArgb = AccentColorExtractor.hsbToArgb(hue, sat, bright)
+    val previewGrad = AccentColorExtractor.fromCustomArgb(currentArgb)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.88f)
+                .widthIn(max = 560.dp)
+                .cocoonBevelSurface(
+                    cornerRadius = 22.dp,
+                    elevation = 20.dp,
+                    backgroundBrush = Brush.verticalGradient(
+                        listOf(
+                            palette.panelTop.copy(alpha = 0.97f),
+                            palette.panelBottom.copy(alpha = 0.97f)
+                        )
+                    )
+                )
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Brush.verticalGradient(listOf(Color(previewGrad.startArgb), Color(previewGrad.endArgb))))
+                            .border(2.dp, Color.White, CircleShape)
+                    )
+                    Column {
+                        Text(
+                            text = stringResource(R.string.look_custom_title),
+                            fontFamily = PoppinsFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = palette.textPrimary
+                        )
+                        Text(
+                            text = AccentColorExtractor.formatHexColor(currentArgb),
+                            fontFamily = PoppinsFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            color = Color(previewGrad.startArgb)
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = hexText,
+                    onValueChange = { raw ->
+                        val cleaned = raw.take(7)
+                        hexText = cleaned
+                        AccentColorExtractor.parseHexColor(cleaned)?.let { parsed ->
+                            val (h, s, b) = AccentColorExtractor.argbToHsb(parsed)
+                            hue = h; sat = s; bright = b
+                        }
+                    },
+                    label = { Text(stringResource(R.string.look_custom_hex), fontSize = 10.sp) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary,
+                        focusedBorderColor = Color(previewGrad.endArgb),
+                        unfocusedBorderColor = palette.divider
+                    ),
+                    modifier = Modifier.width(142.dp)
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.look_custom_hue), style = CocoonTheme.typography.caption, color = palette.textSecondary)
+                    Text("${hue.toInt()}°", style = CocoonTheme.typography.caption, color = palette.textPrimary)
+                }
+                Slider(
+                    value = hue,
+                    onValueChange = {
+                        hue = it
+                        hexText = AccentColorExtractor.formatHexColor(AccentColorExtractor.hsbToArgb(hue, sat, bright))
+                    },
+                    valueRange = 0f..360f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color(previewGrad.startArgb),
+                        activeTrackColor = Color(previewGrad.endArgb),
+                        inactiveTrackColor = palette.insetFill
+                    )
+                )
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.look_custom_sat), style = CocoonTheme.typography.caption, color = palette.textSecondary)
+                    Text("${(sat * 100).toInt()}%", style = CocoonTheme.typography.caption, color = palette.textPrimary)
+                }
+                Slider(
+                    value = sat,
+                    onValueChange = {
+                        sat = it
+                        hexText = AccentColorExtractor.formatHexColor(AccentColorExtractor.hsbToArgb(hue, sat, bright))
+                    },
+                    valueRange = 0f..1f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color(previewGrad.startArgb),
+                        activeTrackColor = Color(previewGrad.endArgb),
+                        inactiveTrackColor = palette.insetFill
+                    )
+                )
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.look_custom_bright), style = CocoonTheme.typography.caption, color = palette.textSecondary)
+                    Text("${(bright * 100).toInt()}%", style = CocoonTheme.typography.caption, color = palette.textPrimary)
+                }
+                Slider(
+                    value = bright,
+                    onValueChange = {
+                        bright = it
+                        hexText = AccentColorExtractor.formatHexColor(AccentColorExtractor.hsbToArgb(hue, sat, bright))
+                    },
+                    valueRange = 0.15f..1f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color(previewGrad.startArgb),
+                        activeTrackColor = Color(previewGrad.endArgb),
+                        inactiveTrackColor = palette.insetFill
+                    )
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SmallSettingsButton(
+                    label = stringResource(R.string.common_cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                )
+                SelectableChip(
+                    label = stringResource(R.string.look_custom_apply),
+                    selected = true,
+                    onClick = { onApply(AccentColorExtractor.formatHexColor(currentArgb)) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeImportDialog(
+    clipboardText: String,
+    onDismiss: () -> Unit,
+    onImport: (String) -> Boolean
+) {
+    val palette = CocoonTheme.palette
+    var input by remember { mutableStateOf("") }
+    var invalid by remember { mutableStateOf(false) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.86f)
+                .widthIn(max = 520.dp)
+                .cocoonBevelSurface(
+                    cornerRadius = 22.dp,
+                    elevation = 20.dp,
+                    backgroundBrush = Brush.verticalGradient(
+                        listOf(
+                            palette.panelTop.copy(alpha = 0.97f),
+                            palette.panelBottom.copy(alpha = 0.97f)
+                        )
+                    )
+                )
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.look_preset_import_title),
+                fontFamily = PoppinsFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                color = palette.textPrimary
+            )
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it; invalid = false },
+                label = { Text(stringResource(R.string.look_preset_import_hint), fontSize = 11.sp) },
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = palette.textPrimary,
+                    unfocusedTextColor = palette.textPrimary,
+                    focusedBorderColor = palette.accentStart,
+                    unfocusedBorderColor = palette.divider
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (invalid) {
+                Text(
+                    text = stringResource(R.string.look_preset_invalid),
+                    style = CocoonTheme.typography.caption,
+                    color = palette.dangerStart
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SmallSettingsButton(
+                    label = stringResource(R.string.look_preset_paste),
+                    onClick = { input = clipboardText; invalid = false },
+                    modifier = Modifier.weight(1f)
+                )
+                SmallSettingsButton(
+                    label = stringResource(R.string.common_cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                )
+                SelectableChip(
+                    label = stringResource(R.string.look_custom_apply),
+                    selected = true,
+                    onClick = {
+                        if (!onImport(input)) invalid = true
+                    },
+                    modifier = Modifier.weight(1f)
                 )
             }
         }

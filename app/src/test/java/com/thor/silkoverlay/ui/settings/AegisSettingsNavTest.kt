@@ -3,8 +3,10 @@ package com.thor.silkoverlay.ui.settings
 import com.thor.silkoverlay.system.AppLanguage
 import com.thor.silkoverlay.system.GlobalShortcutAction
 import com.thor.silkoverlay.system.GlobalShortcutsCodec
+import com.thor.silkoverlay.system.OverlayConfig
 import com.thor.silkoverlay.system.ShortcutModifier
 import com.thor.silkoverlay.system.ShortcutTrigger
+import com.thor.silkoverlay.ui.overlay.OverlayTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,21 +25,35 @@ class AegisSettingsNavTest {
         )
         val topLeft = grid.posOf(AegisSettingsNav.GEN_PERM_A11Y)
         val up = grid.move(topLeft, 0, -1)
-        assertTrue(up.focusTopBar)
+        assertEquals("${AegisSettingsNav.GEN_FRONTEND_PREFIX}cocoon", grid.nodeIdAt(up.pos))
+        val upToBar = grid.move(up.pos, 0, -1)
+        assertTrue(upToBar.focusTopBar)
 
         val rightOverlay = grid.move(topLeft, 1, 0)
         assertEquals(AegisSettingsNav.GEN_PERM_OVERLAY, grid.nodeIdAt(rightOverlay.pos))
 
         val rightJump = grid.move(rightOverlay.pos, 1, 0)
         assertEquals(1, rightJump.pos.pane)
-        assertEquals("${AegisSettingsNav.GEN_LANG_PREFIX}system", grid.nodeIdAt(rightJump.pos))
+        assertEquals(AegisSettingsNav.GEN_OVERLAY_ENABLED, grid.nodeIdAt(rightJump.pos))
 
-        val enPos = grid.move(rightJump.pos, 1, 0)
+        val langPos = grid.move(rightJump.pos, 0, -1)
+        assertEquals("${AegisSettingsNav.GEN_LANG_PREFIX}system", grid.nodeIdAt(langPos.pos))
+        val enPos = grid.move(langPos.pos, 1, 0)
         assertEquals("${AegisSettingsNav.GEN_LANG_PREFIX}en", grid.nodeIdAt(enPos.pos))
         val frPos = grid.move(enPos.pos, 1, 0)
         assertEquals("${AegisSettingsNav.GEN_LANG_PREFIX}fr", grid.nodeIdAt(frPos.pos))
 
-        val downToMusic = grid.move(rightJump.pos, 0, 1)
+        val downToOverlayToggle = grid.move(langPos.pos, 0, 1)
+        assertEquals(AegisSettingsNav.GEN_OVERLAY_ENABLED, grid.nodeIdAt(downToOverlayToggle.pos))
+
+        val downToMusicTab = grid.move(downToOverlayToggle.pos, 0, 1)
+        assertEquals(AegisSettingsNav.GEN_TAB_MUSIC, grid.nodeIdAt(downToMusicTab.pos))
+        val downToShortcutsTab = grid.move(downToMusicTab.pos, 0, 1)
+        assertEquals(AegisSettingsNav.GEN_TAB_SHORTCUTS, grid.nodeIdAt(downToShortcutsTab.pos))
+        val downToTasksTab = grid.move(downToShortcutsTab.pos, 0, 1)
+        assertEquals(AegisSettingsNav.GEN_TAB_TASKS, grid.nodeIdAt(downToTasksTab.pos))
+
+        val downToMusic = grid.move(downToTasksTab.pos, 0, 1)
         assertEquals("${AegisSettingsNav.GEN_MUSIC_PREFIX}auto", grid.nodeIdAt(downToMusic.pos))
         val musicSquare = grid.move(downToMusic.pos, 1, 0)
         assertEquals("${AegisSettingsNav.GEN_MUSIC_PREFIX}dev.lelonio.square", grid.nodeIdAt(musicSquare.pos))
@@ -48,6 +64,10 @@ class AegisSettingsNavTest {
         val backLeft = grid.move(rightJump.pos, -1, 0)
         assertEquals(0, backLeft.pos.pane)
         assertEquals(AegisSettingsNav.GEN_PERM_OVERLAY, grid.nodeIdAt(backLeft.pos))
+
+        val backLeftTop = grid.move(langPos.pos, -1, 0)
+        assertEquals(0, backLeftTop.pos.pane)
+        assertEquals("${AegisSettingsNav.GEN_FRONTEND_PREFIX}none", grid.nodeIdAt(backLeftTop.pos))
 
         val allIds = grid.allNodeIds()
         assertTrue(AegisSettingsNav.GEN_PERM_USAGE in allIds)
@@ -135,6 +155,35 @@ class AegisSettingsNavTest {
         assertEquals(ShortcutModifier.HOME, def.modifier)
         assertEquals(ShortcutTrigger.START, def.trigger)
         assertTrue(def.enabled)
+    }
+
+    @Test
+    fun modularOverlayAndTabs_hideOverlayNodesWhenDisabled() {
+        val disabledGrid = AegisSettingsNav.generalGrid(
+            hasSecondaryDisplay = true,
+            musicPlayerIds = listOf("dev.lelonio.square"),
+            overlayEnabled = false
+        )
+        val ids = disabledGrid.allNodeIds()
+        assertTrue(AegisSettingsNav.GEN_OVERLAY_ENABLED in ids)
+        assertFalse(AegisSettingsNav.GEN_TAB_MUSIC in ids)
+        assertFalse(AegisSettingsNav.GEN_TAB_SHORTCUTS in ids)
+        assertFalse(AegisSettingsNav.GEN_TAB_TASKS in ids)
+        assertFalse(AegisSettingsNav.GEN_DUAL_SCREEN in ids)
+        assertTrue(AegisSettingsNav.GEN_REPLAY_GUIDE in ids)
+
+        assertEquals(
+            listOf(OverlayTab.NOW_PLAYING, OverlayTab.MUSIC, OverlayTab.QUICK_LAUNCH, OverlayTab.TASK_MANAGER),
+            OverlayConfig().enabledOverlayTabs()
+        )
+        assertEquals(
+            listOf(OverlayTab.NOW_PLAYING, OverlayTab.QUICK_LAUNCH),
+            OverlayConfig(showMusicTab = false, showShortcutsTab = true, showTasksTab = false).enabledOverlayTabs()
+        )
+        assertEquals(
+            listOf(OverlayTab.NOW_PLAYING),
+            OverlayConfig(showMusicTab = false, showShortcutsTab = false, showTasksTab = false).enabledOverlayTabs()
+        )
     }
 
     @Test

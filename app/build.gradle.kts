@@ -33,8 +33,8 @@ android {
         applicationId = "com.aegis.overlay"
         minSdk = 31
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

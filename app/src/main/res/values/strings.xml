@@ -498,4 +498,72 @@
     <string name="wt_status_media">Universal media access</string>
     <string name="wt_status_cocoon_folder">Cocoon folder (for ROM media)</string>
     <string name="wt_cocoon_note">Cocoon is required for ROM artwork &amp; recent ROM detection. Everything else works standalone.</string>
+
+    <!-- v1.1.0 Lot 1: Modular Overlay & Optional Tabs -->
+    <string name="settings_overlay_enabled_title">Enable Overlay / Dock</string>
+    <string name="settings_overlay_enabled_sub">Turn off to use Aegis strictly for in-game controller shortcuts</string>
+    <string name="settings_overlay_tabs_label">Visible overlay tabs</string>
+    <string name="settings_tab_music_toggle">Music tab &amp; mini player</string>
+    <string name="settings_tab_music_sub">Show music controls and 1/3 playback card on Now tab</string>
+    <string name="settings_tab_shortcuts_toggle">Shortcuts &amp; Recent Games tab</string>
+    <string name="settings_tab_shortcuts_sub">Quick-launch recent games and pinned apps</string>
+    <string name="settings_tab_tasks_toggle">Task Manager tab</string>
+    <string name="settings_tab_tasks_sub">Live RAM readout and running apps switcher</string>
+
+    <!-- v1.1.0 Lot 2: Universal Music Engine -->
+    <string name="music_media_keys_hint">Media keys ready — enable Universal Media Access in Aegis for track titles &amp; artwork.</string>
+
+    <!-- v1.1.0 Lot 3: Multi-Frontend (Cocoon / ES-DE / iiSU / Standalone) -->
+    <string name="frontend_section_label">Frontend (for ROM banners &amp; recents)</string>
+    <string name="frontend_cocoon">Cocoon</string>
+    <string name="frontend_esde">ES-DE</string>
+    <string name="frontend_iisu">iiSU</string>
+    <string name="frontend_none">None</string>
+    <string name="frontend_folder_btn">Frontend Folder</string>
+    <string name="frontend_folder_status">Frontend folder (%s)</string>
+    <string name="frontend_standalone_note">Standalone Android mode — no external frontend folder needed.</string>
+    <string name="frontend_folder_note">Select your %s folder (internal storage or SD card) to load game banners, logos, and recents.</string>
+
+    <!-- v1.1.0 Lot 4: Look & Feel Overhaul -->
+    <string name="accent_custom">Custom</string>
+    <string name="look_surface_label">Surface material</string>
+    <string name="look_surface_glass">Glass</string>
+    <string name="look_surface_solid">Solid</string>
+    <string name="look_rim_label">Rim highlight</string>
+    <string name="look_cursor_label">Focus cursor style</string>
+    <string name="look_cursor_static">Static</string>
+    <string name="look_cursor_animated">Animated</string>
+    <string name="look_cursor_glow">Glow</string>
+    <string name="look_cursor_thickness">Cursor thickness</string>
+    <string name="look_corner_label">Panel corners</string>
+    <string name="look_corner_compact">Compact</string>
+    <string name="look_corner_standard">Standard</string>
+    <string name="look_corner_rounded">Rounded</string>
+    <string name="look_backdrop_label">Overlay backdrop</string>
+    <string name="look_backdrop_live">Live Blur</string>
+    <string name="look_backdrop_hero">Game Hero</string>
+    <string name="look_backdrop_oled">OLED Black</string>
+    <string name="look_anim_label">Animation speed</string>
+    <string name="look_anim_normal">Normal</string>
+    <string name="look_anim_fast">Fast</string>
+    <string name="look_anim_instant">Instant</string>
+    <string name="look_legend_toggle">Show controller legend</string>
+    <string name="look_legend_sub">Display bottom button hints inside the overlay</string>
+    <string name="look_clock24_toggle">24-hour clock</string>
+    <string name="look_clock24_sub">Use 24h format instead of AM/PM</string>
+    <string name="look_custom_title">Custom Accent Color</string>
+    <string name="look_custom_hue">Hue</string>
+    <string name="look_custom_sat">Saturation</string>
+    <string name="look_custom_bright">Brightness</string>
+    <string name="look_custom_hex">Hex code</string>
+    <string name="look_custom_apply">Apply</string>
+    <string name="look_preset_title">Theme Preset Sharing</string>
+    <string name="look_preset_copy">Copy code</string>
+    <string name="look_preset_import">Import code</string>
+    <string name="look_preset_copied">Theme preset copied to clipboard!</string>
+    <string name="look_preset_import_title">Import Theme Preset</string>
+    <string name="look_preset_import_hint">Paste an AEGIS-1:... preset code below</string>
+    <string name="look_preset_paste">Paste</string>
+    <string name="look_preset_applied">Theme preset applied!</string>
+    <string name="look_preset_invalid">Invalid preset code</string>
 </resources>

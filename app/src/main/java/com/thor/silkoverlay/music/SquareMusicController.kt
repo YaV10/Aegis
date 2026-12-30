@@ -106,11 +106,13 @@ class SquareMusicController(private val appContext: Context) {
         if (browser == null && browserFuture != null) {
             Log.w(TAG, "MediaBrowser connection timed out after ${CONNECT_TIMEOUT_MS}ms; resetting")
             disconnectInternal(preserveRetryState = true)
-            _state.value = _state.value.copy(
-                connectionState = MusicConnectionState.ERROR,
-                isLoadingBrowse = false,
-                browseError = resCtx().getString(R.string.music_error_connect)
-            )
+            if (!syncSystemSessionFallback()) {
+                _state.value = _state.value.copy(
+                    connectionState = MusicConnectionState.ERROR,
+                    isLoadingBrowse = false,
+                    browseError = resCtx().getString(R.string.music_error_connect)
+                )
+            }
             scheduleAutoReconnectIfVisible(RETRY_DELAY_RETRY_MS)
         }
     }
@@ -225,8 +227,14 @@ class SquareMusicController(private val appContext: Context) {
         return MusicPlayerDiscovery.resolvePreferred(players, preferredPackage)
     }
 
+    private fun resolveBrowseCapablePlayer(): DiscoveredMusicPlayer? {
+        val players = MusicPlayerDiscovery.discover(appContext)
+        val browseable = players.filter { MusicPlayerDiscovery.supportsThirdPartyBrowse(it) }
+        return MusicPlayerDiscovery.resolvePreferred(browseable, preferredPackage)
+    }
+
     private fun syncSystemSessionFallback(): Boolean {
-        val sysSnap = systemBridge.readSnapshot() ?: return false
+        val sysSnap = systemBridge.readSnapshot(preferredPackage) ?: return false
         val browserPlaying = activeBrowser()?.isPlaying == true
         val browserHasTrack = activeBrowser()?.currentMediaItem != null &&
             !(activeBrowser()?.mediaMetadata?.title ?: activeBrowser()?.currentMediaItem?.mediaMetadata?.title).isNullOrBlank()
@@ -282,24 +290,60 @@ class SquareMusicController(private val appContext: Context) {
         mainHandler.post {
             isOverlayVisible = true
             mainHandler.removeCallbacks(idleDisconnectRunnable)
+            // Layer 1 (Primary): Universal reactive Android MediaSession listener
+            systemBridge.startListening {
+                mainHandler.post {
+                    if (isOverlayVisible) syncSystemSessionFallback()
+                }
+            }
             val sysUsed = syncSystemSessionFallback()
+
+            // Layer 2 (Bonus): MediaBrowser library browsing ONLY for open players
             val target = resolveTargetPlayer()
-            if (target == null) {
+            val browseTarget = target?.takeIf { MusicPlayerDiscovery.supportsThirdPartyBrowse(it) }
+                ?: resolveBrowseCapablePlayer()?.takeIf {
+                    preferredPackage == MusicPlayerDiscovery.AUTO_PACKAGE &&
+                        (!sysUsed || _state.value.sourcePackage == it.packageName)
+                }
+
+            if (browseTarget == null) {
                 if (!sysUsed) {
-                    _state.value = _state.value.copy(
-                        isSquareInstalled = false,
-                        isUsingSystemSession = false,
-                        connectionState = MusicConnectionState.NOT_INSTALLED
-                    )
+                    if (!systemBridge.hasAccess()) {
+                        _state.value = _state.value.copy(
+                            isSquareInstalled = target != null,
+                            isUsingSystemSession = true,
+                            sourceLabel = resCtx().getString(R.string.ov_tab_music),
+                            connectionState = MusicConnectionState.CONNECTED,
+                            canSkipPrevious = true,
+                            canSkipNext = true,
+                            browseError = resCtx().getString(R.string.music_media_keys_hint)
+                        )
+                    } else if (target == null) {
+                        _state.value = _state.value.copy(
+                            isSquareInstalled = false,
+                            isUsingSystemSession = false,
+                            connectionState = MusicConnectionState.NOT_INSTALLED
+                        )
+                    } else {
+                        _state.value = _state.value.copy(
+                            isSquareInstalled = true,
+                            isUsingSystemSession = true,
+                            sourceLabel = target.label,
+                            sourcePackage = target.packageName,
+                            connectionState = MusicConnectionState.CONNECTED,
+                            browseError = resCtx().getString(R.string.music_system_session_hint, target.label)
+                        )
+                    }
                 }
                 return@post
             }
-            val switchedTarget = activePlayer?.packageName != target.packageName
-            activePlayer = target
+
+            val switchedTarget = activePlayer?.packageName != browseTarget.packageName
+            activePlayer = browseTarget
             if (!sysUsed) {
                 _state.value = _state.value.copy(
-                    sourceLabel = target.label,
-                    sourcePackage = target.packageName,
+                    sourceLabel = browseTarget.label,
+                    sourcePackage = browseTarget.packageName,
                     isSquareInstalled = true
                 )
             } else {
@@ -324,6 +368,7 @@ class SquareMusicController(private val appContext: Context) {
     fun onOverlayClosed() {
         mainHandler.post {
             isOverlayVisible = false
+            systemBridge.stopListening()
             mainHandler.removeCallbacks(autoReconnectRunnable)
             mainHandler.removeCallbacks(idleDisconnectRunnable)
             if (!_state.value.isPlaying && browser != null) {
@@ -350,13 +395,19 @@ class SquareMusicController(private val appContext: Context) {
 
     fun refreshLibrary() {
         mainHandler.post {
-            val target = resolveTargetPlayer()
+            val sysUsed = syncSystemSessionFallback()
+            val target = resolveBrowseCapablePlayer()
             if (target == null) {
-                if (!syncSystemSessionFallback()) {
+                if (!sysUsed) {
+                    val anyPlayer = resolveTargetPlayer()
                     _state.value = _state.value.copy(
-                        isSquareInstalled = false,
-                        isUsingSystemSession = false,
-                        connectionState = MusicConnectionState.NOT_INSTALLED
+                        isSquareInstalled = anyPlayer != null,
+                        isUsingSystemSession = anyPlayer != null || !systemBridge.hasAccess(),
+                        connectionState = if (anyPlayer == null && systemBridge.hasAccess()) {
+                            MusicConnectionState.NOT_INSTALLED
+                        } else {
+                            MusicConnectionState.CONNECTED
+                        }
                     )
                 }
                 return@post
@@ -630,6 +681,7 @@ class SquareMusicController(private val appContext: Context) {
 
     fun release() {
         isOverlayVisible = false
+        systemBridge.stopListening()
         mainHandler.removeCallbacks(idleDisconnectRunnable)
         mainHandler.removeCallbacks(connectTimeoutRunnable)
         mainHandler.removeCallbacks(autoReconnectRunnable)
@@ -639,13 +691,14 @@ class SquareMusicController(private val appContext: Context) {
 
     private fun connectIfNeeded() {
         if (activeBrowser() != null || browserFuture != null) return
-        val target = resolveTargetPlayer()
+        val target = resolveBrowseCapablePlayer()
         if (target == null) {
             if (!syncSystemSessionFallback()) {
+                val anyPlayer = resolveTargetPlayer()
                 _state.value = _state.value.copy(
-                    isSquareInstalled = false,
-                    isUsingSystemSession = false,
-                    connectionState = MusicConnectionState.NOT_INSTALLED
+                    isSquareInstalled = anyPlayer != null,
+                    isUsingSystemSession = anyPlayer != null,
+                    connectionState = if (anyPlayer != null) MusicConnectionState.CONNECTED else MusicConnectionState.NOT_INSTALLED
                 )
             }
             return

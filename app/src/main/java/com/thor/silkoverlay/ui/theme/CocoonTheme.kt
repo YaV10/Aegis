@@ -19,7 +19,10 @@ import com.thor.silkoverlay.R
 import com.thor.silkoverlay.system.AccentColorExtractor
 import com.thor.silkoverlay.system.CocoonAccentPalette
 import com.thor.silkoverlay.system.CocoonThemeMode
+import com.thor.silkoverlay.system.CornerStyle
 import com.thor.silkoverlay.system.DynamicAccentColors
+import com.thor.silkoverlay.system.FocusCursorStyle
+import com.thor.silkoverlay.system.SurfaceMaterial
 
 val PoppinsFamily = FontFamily(
     Font(R.font.poppins_regular, FontWeight.Normal),
@@ -57,7 +60,12 @@ data class CocoonPalette(
     val dangerEnd: Color,
     val pillIdleBg: Color,
     val keyGlyphBg: Color,
-    val keyGlyphBorder: Color
+    val keyGlyphBorder: Color,
+    val surfaceMaterial: SurfaceMaterial = SurfaceMaterial.GLASS,
+    val rimHighlightScale: Float = 1.0f,
+    val focusCursorStyle: FocusCursorStyle = FocusCursorStyle.OUTLINED_ANIMATED,
+    val cursorThicknessScale: Float = 1.0f,
+    val cornerScale: Float = 1.0f
 ) {
     val backgroundBrush: Brush
         get() = Brush.verticalGradient(listOf(bgTop, bgBottom))
@@ -82,23 +90,45 @@ fun resolveCocoonPalette(
     mode: CocoonThemeMode,
     accent: CocoonAccentPalette,
     dimPercent: Int = 28,
-    dynamicAccent: DynamicAccentColors? = null
+    dynamicAccent: DynamicAccentColors? = null,
+    customAccentHex: String = "#B64CF2",
+    surfaceMaterial: SurfaceMaterial = SurfaceMaterial.GLASS,
+    rimHighlightPercent: Int = 65,
+    focusCursorStyle: FocusCursorStyle = FocusCursorStyle.OUTLINED_ANIMATED,
+    cursorThicknessPercent: Int = 100,
+    cornerStyle: CornerStyle = CornerStyle.STANDARD
 ): CocoonPalette {
+    val customColors = if (accent == CocoonAccentPalette.CUSTOM) {
+        AccentColorExtractor.fromCustomArgb(
+            AccentColorExtractor.parseHexColor(customAccentHex) ?: 0xFFB64CF2.toInt()
+        )
+    } else null
     val useDynamic = accent == CocoonAccentPalette.DYNAMIC && dynamicAccent != null
-    val startArgb = if (useDynamic) dynamicAccent!!.startArgb else accent.startHex.toInt()
-    val endArgb = if (useDynamic) dynamicAccent!!.endArgb else accent.endHex.toInt()
-    val onAccentArgb = if (useDynamic) {
-        dynamicAccent!!.onAccentArgb
-    } else {
-        AccentColorExtractor.chooseOnAccentArgb(startArgb, endArgb)
+    val startArgb = when {
+        customColors != null -> customColors.startArgb
+        useDynamic -> dynamicAccent!!.startArgb
+        else -> accent.startHex.toInt()
+    }
+    val endArgb = when {
+        customColors != null -> customColors.endArgb
+        useDynamic -> dynamicAccent!!.endArgb
+        else -> accent.endHex.toInt()
+    }
+    val onAccentArgb = when {
+        customColors != null -> customColors.onAccentArgb
+        useDynamic -> dynamicAccent!!.onAccentArgb
+        else -> AccentColorExtractor.chooseOnAccentArgb(startArgb, endArgb)
     }
 
     val accentStart = Color(startArgb)
     val accentEnd = Color(endArgb)
     val onAccent = Color(onAccentArgb)
     val dimFactor = (dimPercent.coerceIn(10, 65) / 100f)
+    val isSolid = surfaceMaterial == SurfaceMaterial.SOLID
+    val rimScale = (rimHighlightPercent.coerceIn(0, 100) / 65f).coerceIn(0f, 1.54f)
+    val cursorScale = (cursorThicknessPercent.coerceIn(50, 150) / 100f)
 
-    return when (mode) {
+    val base = when (mode) {
         CocoonThemeMode.METAMORPHOSIS_DARK -> CocoonPalette(
             mode = mode,
             accent = accent,
@@ -192,6 +222,28 @@ fun resolveCocoonPalette(
             keyGlyphBorder = Color(0x33212121)
         )
     }
+
+    return if (isSolid) {
+        base.copy(
+            cardTop = base.cardTop.copy(alpha = 1f),
+            cardBottom = base.cardBottom.copy(alpha = 1f),
+            panelTop = base.panelTop.copy(alpha = 1f),
+            panelBottom = base.panelBottom.copy(alpha = 1f),
+            surfaceMaterial = surfaceMaterial,
+            rimHighlightScale = rimScale,
+            focusCursorStyle = focusCursorStyle,
+            cursorThicknessScale = cursorScale,
+            cornerScale = cornerStyle.scale
+        )
+    } else {
+        base.copy(
+            surfaceMaterial = surfaceMaterial,
+            rimHighlightScale = rimScale,
+            focusCursorStyle = focusCursorStyle,
+            cursorThicknessScale = cursorScale,
+            cornerScale = cornerStyle.scale
+        )
+    }
 }
 
 @Immutable
@@ -236,7 +288,7 @@ data class CocoonTypography(
 )
 
 val LocalCocoonPalette = staticCompositionLocalOf {
-    resolveCocoonPalette(CocoonThemeMode.METAMORPHOSIS_DARK, CocoonAccentPalette.FRESH)
+    resolveCocoonPalette(CocoonThemeMode.METAMORPHOSIS_DARK, CocoonAccentPalette.MINT)
 }
 
 val LocalCocoonTypography = staticCompositionLocalOf { CocoonTypography() }
@@ -259,9 +311,26 @@ fun CocoonThemeProvider(
     accentPalette: CocoonAccentPalette,
     dimPercent: Int = 28,
     dynamicAccent: DynamicAccentColors? = null,
+    customAccentHex: String = "#B64CF2",
+    surfaceMaterial: SurfaceMaterial = SurfaceMaterial.GLASS,
+    rimHighlightPercent: Int = 65,
+    focusCursorStyle: FocusCursorStyle = FocusCursorStyle.OUTLINED_ANIMATED,
+    cursorThicknessPercent: Int = 100,
+    cornerStyle: CornerStyle = CornerStyle.STANDARD,
     content: @Composable () -> Unit
 ) {
-    val rawPalette = resolveCocoonPalette(themeMode, accentPalette, dimPercent, dynamicAccent)
+    val rawPalette = resolveCocoonPalette(
+        mode = themeMode,
+        accent = accentPalette,
+        dimPercent = dimPercent,
+        dynamicAccent = dynamicAccent,
+        customAccentHex = customAccentHex,
+        surfaceMaterial = surfaceMaterial,
+        rimHighlightPercent = rimHighlightPercent,
+        focusCursorStyle = focusCursorStyle,
+        cursorThicknessPercent = cursorThicknessPercent,
+        cornerStyle = cornerStyle
+    )
     val animatedStart by animateColorAsState(
         targetValue = rawPalette.accentStart,
         animationSpec = tween(durationMillis = 240),

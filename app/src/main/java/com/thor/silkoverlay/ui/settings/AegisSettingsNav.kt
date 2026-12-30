@@ -108,8 +108,13 @@ object AegisSettingsNav {
     const val GEN_PERM_WRITE = "gen_perm_write"
     const val GEN_PERM_FILES = "gen_perm_files"
     const val GEN_COCOON_FOLDER = "gen_cocoon_folder"
+    const val GEN_FRONTEND_PREFIX = "gen_frontend_"
     const val GEN_PERM_BATTERY = "gen_perm_battery"
     const val GEN_PERM_MEDIA = "gen_perm_media"
+    const val GEN_OVERLAY_ENABLED = "gen_overlay_enabled"
+    const val GEN_TAB_MUSIC = "gen_tab_music"
+    const val GEN_TAB_SHORTCUTS = "gen_tab_shortcuts"
+    const val GEN_TAB_TASKS = "gen_tab_tasks"
     const val GEN_DUAL_SCREEN = "gen_dual_screen"
     const val GEN_CONFIRM_HOME = "gen_confirm_home"
     const val GEN_CONFIRM_QUIT = "gen_confirm_quit"
@@ -137,17 +142,31 @@ object AegisSettingsNav {
     const val APP_THEME_PREFIX = "app_theme_"
     const val APP_ACCENT_DYNAMIC = "app_accent_dynamic"
     const val APP_ACCENT_PREFIX = "app_accent_"
+    const val APP_SURFACE_PREFIX = "app_surface_"
     const val APP_SLIDER_BLUR = "app_slider_blur"
     const val APP_SLIDER_DIM = "app_slider_dim"
+    const val APP_SLIDER_RIM = "app_slider_rim"
+    const val APP_CURSOR_PREFIX = "app_cursor_"
+    const val APP_SLIDER_CURSOR_W = "app_slider_cursor_w"
+    const val APP_CORNER_PREFIX = "app_corner_"
+    const val APP_BACKDROP_PREFIX = "app_backdrop_"
+    const val APP_ANIM_PREFIX = "app_anim_"
+    const val APP_LEGEND_TOGGLE = "app_legend_toggle"
+    const val APP_CLOCK24_TOGGLE = "app_clock24_toggle"
+    const val APP_PRESET_COPY = "app_preset_copy"
+    const val APP_PRESET_IMPORT = "app_preset_import"
     const val APP_SFX_TOGGLE = "app_sfx_toggle"
     const val APP_SFX_PACK_PREFIX = "app_sfx_pack_"
     const val APP_SFX_TEST = "app_sfx_test"
 
     fun generalGrid(
         hasSecondaryDisplay: Boolean = true,
-        musicPlayerIds: List<String> = emptyList()
+        musicPlayerIds: List<String> = emptyList(),
+        overlayEnabled: Boolean = true,
+        showMusicTab: Boolean = true
     ): SettingsPaneGrid {
         val left = listOf(
+            listOf("${GEN_FRONTEND_PREFIX}cocoon", "${GEN_FRONTEND_PREFIX}es_de", "${GEN_FRONTEND_PREFIX}iisu", "${GEN_FRONTEND_PREFIX}none"),
             listOf(GEN_PERM_A11Y, GEN_PERM_OVERLAY),
             listOf(GEN_PERM_USAGE, GEN_PERM_WRITE),
             listOf(GEN_PERM_FILES, GEN_COCOON_FOLDER),
@@ -155,15 +174,21 @@ object AegisSettingsNav {
         )
         val right = buildList {
             add(listOf("${GEN_LANG_PREFIX}system", "${GEN_LANG_PREFIX}en", "${GEN_LANG_PREFIX}fr"))
-            if (musicPlayerIds.isNotEmpty()) {
-                val allSources = listOf("auto") + musicPlayerIds
-                allSources.chunked(3).forEach { chunk ->
-                    add(chunk.map { "$GEN_MUSIC_PREFIX$it" })
+            add(listOf(GEN_OVERLAY_ENABLED))
+            if (overlayEnabled) {
+                add(listOf(GEN_TAB_MUSIC))
+                add(listOf(GEN_TAB_SHORTCUTS))
+                add(listOf(GEN_TAB_TASKS))
+                if (showMusicTab && musicPlayerIds.isNotEmpty()) {
+                    val allSources = listOf("auto") + musicPlayerIds
+                    allSources.chunked(3).forEach { chunk ->
+                        add(chunk.map { "$GEN_MUSIC_PREFIX$it" })
+                    }
                 }
+                if (hasSecondaryDisplay) add(listOf(GEN_DUAL_SCREEN))
+                add(listOf(GEN_CONFIRM_HOME))
+                add(listOf(GEN_CONFIRM_QUIT))
             }
-            if (hasSecondaryDisplay) add(listOf(GEN_DUAL_SCREEN))
-            add(listOf(GEN_CONFIRM_HOME))
-            add(listOf(GEN_CONFIRM_QUIT))
             add(listOf(GEN_REPLAY_GUIDE))
         }
         return SettingsPaneGrid(listOf(left, right))
@@ -220,11 +245,21 @@ object AegisSettingsNav {
         val left = buildList {
             add(listOf("${APP_THEME_PREFIX}dark", "${APP_THEME_PREFIX}oled", "${APP_THEME_PREFIX}light"))
             add(listOf(APP_ACCENT_DYNAMIC))
-            staticAccents.chunked(4).forEach { add(it) }
+            staticAccents.chunked(6).forEach { add(it) }
+            add(listOf("${APP_SURFACE_PREFIX}glass", "${APP_SURFACE_PREFIX}solid"))
+            add(listOf("${APP_CORNER_PREFIX}compact", "${APP_CORNER_PREFIX}standard", "${APP_CORNER_PREFIX}rounded"))
+            add(listOf("${APP_BACKDROP_PREFIX}live_blur", "${APP_BACKDROP_PREFIX}game_hero", "${APP_BACKDROP_PREFIX}oled_black"))
+            add(listOf(APP_PRESET_COPY, APP_PRESET_IMPORT))
         }
         val right = buildList {
             add(listOf(APP_SLIDER_BLUR))
             add(listOf(APP_SLIDER_DIM))
+            add(listOf(APP_SLIDER_RIM))
+            add(listOf("${APP_CURSOR_PREFIX}static", "${APP_CURSOR_PREFIX}animated", "${APP_CURSOR_PREFIX}glow"))
+            add(listOf(APP_SLIDER_CURSOR_W))
+            add(listOf("${APP_ANIM_PREFIX}normal", "${APP_ANIM_PREFIX}fast", "${APP_ANIM_PREFIX}instant"))
+            add(listOf(APP_LEGEND_TOGGLE))
+            add(listOf(APP_CLOCK24_TOGGLE))
             add(listOf(APP_SFX_TOGGLE))
             soundPackIds.chunked(2).forEach { chunk ->
                 add(chunk.map { "$APP_SFX_PACK_PREFIX$it" })
@@ -233,7 +268,7 @@ object AegisSettingsNav {
         }
         return SettingsPaneGrid(
             panes = listOf(left, right),
-            sliderNodeIds = setOf(APP_SLIDER_BLUR, APP_SLIDER_DIM)
+            sliderNodeIds = setOf(APP_SLIDER_BLUR, APP_SLIDER_DIM, APP_SLIDER_RIM, APP_SLIDER_CURSOR_W)
         )
     }
 
@@ -246,9 +281,11 @@ object AegisSettingsNav {
         soundPackIds: List<String>,
         hasSecondaryDisplay: Boolean = true,
         showTccToggle: Boolean = true,
-        musicPlayerIds: List<String> = emptyList()
+        musicPlayerIds: List<String> = emptyList(),
+        overlayEnabled: Boolean = true,
+        showMusicTab: Boolean = true
     ): SettingsPaneGrid = when (tab) {
-        AegisSettingsTab.GENERAL -> generalGrid(hasSecondaryDisplay, musicPlayerIds)
+        AegisSettingsTab.GENERAL -> generalGrid(hasSecondaryDisplay, musicPlayerIds, overlayEnabled, showMusicTab)
         AegisSettingsTab.CONTROLS -> controlsGrid(showPairReset, showTccToggle)
         AegisSettingsTab.SHORTCUTS -> shortcutsGrid(globalShortcutsEnabled, showA11yBanner, showShortcutsReset, hasSecondaryDisplay)
         AegisSettingsTab.APPEARANCE -> appearanceGrid(soundPackIds)

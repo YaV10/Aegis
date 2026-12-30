@@ -41,7 +41,7 @@ A console-style quick overlay and dual-thumb controller shortcut utility for And
 
 ---
 
-## Device & Frontend Compatibility (v1.0.2)
+## Device & Frontend Compatibility (v1.1.0)
 
 | Capability | AYN (Thor / Odin 2*) & Retroid* | Other Android 12+ Devices |
 | :--- | :---: | :---: |
@@ -52,13 +52,24 @@ A console-style quick overlay and dual-thumb controller shortcut utility for And
 
 *\*Exact firmware capabilities vary by model.*
 
-- **Cocoon requirement for ROM media:** **Cocoon** is **required** to display ROM game artwork (banners/logos), parse emulator launch logs, and populate recent emulated games. You can select your own Cocoon folder (internal storage or microSD card) directly inside **Aegis → Setup / General → Cocoon Folder**. Everything else (the overlay itself, controller shortcuts, task manager, universal music dock, themes, synthesized UI sounds, and native Android games) works standalone without Cocoon. Support for additional frontends (**ES-DE**, **RetroArch**, **Daijishō**, **iiSU**, etc.) is planned based on community feedback.
+- **Multi-Frontend Support (Cocoon, ES-DE, iiSU & Standalone Android)**
+  - Choose your frontend (**Cocoon**, **ES-DE**, **iiSU**, or **None**) and pick its folder on internal storage or microSD card inside **Aegis → General**.
+  - **Cocoon**: full hero/logo/icon media, launch logs, shortcut disambiguation, and playtime tracking.
+  - **ES-DE**: reads `downloaded_media/<system>/{fanart,miximages,marquees,covers}` and `gamelists/<system>/gamelist.xml` recents & playtimes.
+  - **iiSU**: reads `assets/media/roms/...` and `assets/media/android/apps/...` (`hero_*`, `slide_*`, `title`, `icon`).
+  - **Standalone Android (`None`)**: no external frontend folder required.
+- **Modular Overlay & Universal-First Music Engine**
+  - Toggle the **Overlay / Dock** off for pure zero-leak shortcuts-only mode, or hide **Music**, **Shortcuts**, and **Task Manager** tabs individually.
+  - **Universal-first Music Engine**: reactive `MediaSession` listening works immediately with Spotify, YouTube Music, Apple Music, Deezer, Tidal, VLC, Poweramp, and Square — with full `MediaBrowser` library & queue browsing enabled automatically for open players.
+- **Deep Look & Feel Personalization**
+  - 3 theme modes (**Dark**, **True OLED**, **Light**), distinct spectrum **glossy accent orbs** + **3 monochromes**, **Dynamic Accent**, and **Custom HSB + Hex (`#RRGGBB`)** color picker.
+  - **Glass / Solid** surface material, **Blur / Dimming / Rim highlight**, **Focus cursor style** (*Static / Animated / Glow*) & **thickness**, **Panel corners** (*Compact / Standard / Rounded*), **Overlay backdrop** (*Live Blur / Game Hero / OLED Black*), **Animation speed**, **24h/12h clock**, optional controller legend, and **Theme Preset sharing** (`AEGIS-1:...`).
 
 ---
 
 ## Installation
 
-1. Download `Aegis-v1.0.2-release.apk` from the **Releases** page (compatible with **Obtainium**).
+1. Download `Aegis-v1.1.0-release.apk` from the **Releases** page (compatible with **Obtainium**).
 2. Install the APK on your Android 12+ handheld (`minSdk 31`, `targetSdk 34`).
 3. Launch **Aegis** and follow the 4-step setup guide to grant each permission **manually one by one** through official Android settings (Aegis never grants permissions behind your back):
    - **Required for core overlay:** Accessibility, Display over other apps (Overlay), Usage access (active game & playtime).
@@ -94,7 +105,7 @@ A console-style quick overlay and dual-thumb controller shortcut utility for And
    ```bash
    ./gradlew assembleRelease
    ```
-   The signed, R8-shrunk APK is written to `app/build/outputs/apk/release/Aegis-v1.0.2-release.apk`.
+   The signed, R8-shrunk APK is written to `app/build/outputs/apk/release/Aegis-v1.1.0-release.apk`.
 
 ---
 

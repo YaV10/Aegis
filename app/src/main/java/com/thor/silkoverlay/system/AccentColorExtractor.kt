@@ -162,6 +162,79 @@ object AccentColorExtractor {
         )
     }
 
+    /**
+     * Builds a rich glossy 2-tone gradient faithfully anchored on a user-chosen HSB/Hex color.
+     */
+    fun fromCustomArgb(argb: Int): DynamicAccentColors {
+        val (h, s, b) = argbToHsb(argb)
+        val endArgb = hsbToArgb(h, s, b)
+        val startArgb = if (s < 0.08f) {
+            hsbToArgb(h, s, (b + 0.16f).coerceIn(0.20f, 0.98f))
+        } else {
+            hsbToArgb(
+                hue = (h - 8f + 360f) % 360f,
+                sat = (s * 0.78f).coerceIn(0.05f, 0.95f),
+                brightness = (b + 0.18f).coerceIn(0.28f, 1.0f)
+            )
+        }
+        return DynamicAccentColors(
+            startArgb = startArgb,
+            endArgb = endArgb,
+            onAccentArgb = chooseOnAccentArgb(startArgb, endArgb)
+        )
+    }
+
+    fun parseHexColor(raw: String): Int? {
+        val cleaned = raw.trim().removePrefix("#").uppercase()
+        if (cleaned.length != 6 || !cleaned.all { it in '0'..'9' || it in 'A'..'F' }) return null
+        val rgb = cleaned.toIntOrNull(16) ?: return null
+        return (0xFF shl 24) or rgb
+    }
+
+    fun formatHexColor(argb: Int): String =
+        String.format("#%06X", argb and 0xFFFFFF)
+
+    fun argbToHsb(argb: Int): Triple<Float, Float, Float> {
+        val r = ((argb ushr 16) and 0xFF) / 255f
+        val g = ((argb ushr 8) and 0xFF) / 255f
+        val b = (argb and 0xFF) / 255f
+        val maxC = max(r, max(g, b))
+        val minC = min(r, min(g, b))
+        val delta = maxC - minC
+        val brightness = maxC
+        val sat = if (maxC <= 0.00001f) 0f else (delta / maxC).coerceIn(0f, 1f)
+        if (delta <= 0.00001f) return Triple(0f, 0f, brightness)
+        var hue = when (maxC) {
+            r -> ((g - b) / delta) + (if (g < b) 6f else 0f)
+            g -> ((b - r) / delta) + 2f
+            else -> ((r - g) / delta) + 4f
+        }
+        hue = (hue * 60f) % 360f
+        if (hue < 0f) hue += 360f
+        return Triple(hue, sat, brightness)
+    }
+
+    fun hsbToArgb(hue: Float, sat: Float, brightness: Float): Int {
+        val h = ((hue % 360f) + 360f) % 360f
+        val s = sat.coerceIn(0f, 1f)
+        val v = brightness.coerceIn(0f, 1f)
+        val c = v * s
+        val x = c * (1f - abs((h / 60f) % 2f - 1f))
+        val m = v - c
+        val (r1, g1, b1) = when {
+            h < 60f -> Triple(c, x, 0f)
+            h < 120f -> Triple(x, c, 0f)
+            h < 180f -> Triple(0f, c, x)
+            h < 240f -> Triple(0f, x, c)
+            h < 300f -> Triple(x, 0f, c)
+            else -> Triple(c, 0f, x)
+        }
+        val r = ((r1 + m) * 255f).roundToInt().coerceIn(0, 255)
+        val g = ((g1 + m) * 255f).roundToInt().coerceIn(0, 255)
+        val b = ((b1 + m) * 255f).roundToInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
     internal fun rgbToHsl(r: Float, g: Float, b: Float): Triple<Float, Float, Float> {
         val maxC = max(r, max(g, b))
         val minC = min(r, min(g, b))
