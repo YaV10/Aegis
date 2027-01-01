@@ -52,7 +52,11 @@ object AppCloser {
         }
     }
 
-    fun goToHomeOnDisplay(context: Context, displayId: Int) {
+    fun goToHomeOnDisplay(
+        context: Context,
+        displayId: Int,
+        protectDisplay0: Boolean = true
+    ) {
         if (displayId == Display.DEFAULT_DISPLAY) {
             goToHomeLauncher(context)
             return
@@ -60,35 +64,74 @@ object AppCloser {
         val appContext = context.applicationContext
         val launcherPkg = ForegroundAppTracker.resolveHomeLauncherPackage(appContext).orEmpty()
         Thread({
-            if (SilkPrivilegedClient.goHomeOnDisplay(appContext, displayId, launcherPkg)) {
+            if (SilkPrivilegedClient.goHomeOnDisplay(appContext, displayId, launcherPkg, protectDisplay0)) {
                 return@Thread
             }
-            val opts = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle()
+            launchSecondaryHomeFallback(appContext, displayId, launcherPkg)
+        }, "SilkGoHomeD$displayId").apply { isDaemon = true }.start()
+    }
+
+    fun goToHomeBothScreens(context: Context, secondaryDisplayId: Int?) {
+        val appContext = context.applicationContext
+        Thread({
+            goToHomeBothScreensSync(appContext, secondaryDisplayId)
+        }, "SilkGoHomeBoth").apply { isDaemon = true }.start()
+    }
+
+    fun goToHomeBothScreensSync(context: Context, secondaryDisplayId: Int?) {
+        val appContext = context.applicationContext
+        val launcherPkg = ForegroundAppTracker.resolveHomeLauncherPackage(appContext).orEmpty()
+        if (!SilkPrivilegedClient.goHomeOnDisplay(
+                appContext,
+                Display.DEFAULT_DISPLAY,
+                launcherPkg,
+                protectDisplay0 = false
+            )
+        ) {
+            goToHomeLauncher(appContext)
+        }
+        if (secondaryDisplayId != null && secondaryDisplayId != Display.DEFAULT_DISPLAY) {
+            if (!SilkPrivilegedClient.goHomeOnDisplay(
+                    appContext,
+                    secondaryDisplayId,
+                    launcherPkg,
+                    protectDisplay0 = false
+                )
+            ) {
+                launchSecondaryHomeFallback(appContext, secondaryDisplayId, launcherPkg)
+            }
+        }
+    }
+
+    private fun launchSecondaryHomeFallback(
+        appContext: Context,
+        displayId: Int,
+        launcherPkg: String
+    ) {
+        val opts = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle()
+        try {
+            val secIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_SECONDARY_HOME)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            }
+            appContext.startActivity(secIntent, opts)
+            return
+        } catch (_: Throwable) {
+        }
+        if (launcherPkg == "rip.moth.cocoonshell") {
             try {
-                val secIntent = Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_SECONDARY_HOME)
+                val extIntent = Intent(Intent.ACTION_MAIN).apply {
+                    component = ComponentName(
+                        "rip.moth.cocoonshell",
+                        "rip.moth.cocoonshell.ExternalDisplayActivity"
+                    )
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                 }
-                appContext.startActivity(secIntent, opts)
-                return@Thread
-            } catch (_: Throwable) {
+                appContext.startActivity(extIntent, opts)
+            } catch (t: Throwable) {
+                Log.w(TAG, "ExternalDisplayActivity fallback failed on display $displayId", t)
             }
-            if (launcherPkg == "rip.moth.cocoonshell") {
-                try {
-                    val extIntent = Intent(Intent.ACTION_MAIN).apply {
-                        component = ComponentName(
-                            "rip.moth.cocoonshell",
-                            "rip.moth.cocoonshell.ExternalDisplayActivity"
-                        )
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-                    }
-                    appContext.startActivity(extIntent, opts)
-                    return@Thread
-                } catch (t: Throwable) {
-                    Log.w(TAG, "ExternalDisplayActivity fallback failed on display $displayId", t)
-                }
-            }
-        }, "SilkGoHomeD$displayId").apply { isDaemon = true }.start()
+        }
     }
 
     /**

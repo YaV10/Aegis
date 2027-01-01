@@ -1067,8 +1067,7 @@ class SilkOverlayWindowManager(
             }
             GlobalShortcutAction.HOME_BOTH -> {
                 soundEngine.play(UiSoundEvent.SELECT)
-                if (secondaryId != null) AppCloser.goToHomeOnDisplay(appContext, secondaryId)
-                AppCloser.goToHomeLauncher(appContext)
+                AppCloser.goToHomeBothScreens(appContext, secondaryId)
                 shortcutHud.showMessage(overlayContext, useAccessibilityType, resCtx.getString(R.string.hud_home_both), accentArgb)
             }
             GlobalShortcutAction.QUIT_TOP -> {
@@ -1104,17 +1103,31 @@ class SilkOverlayWindowManager(
                 it.displayId == Display.DEFAULT_DISPLAY && it.isVisible && !it.isProtected
             }
             val bottomTask = resolveBottomActiveTask(tasks, secondaryId)
+            val fallbackTopPkg = if (topTask == null) {
+                val launcherPkg = ForegroundAppTracker.resolveHomeLauncherPackage(appContext)
+                val activeInfo = ForegroundAppTracker.resolveActiveAppInfo(appContext)
+                activeInfo.packageName.takeIf {
+                    !activeInfo.isLauncher && !AppCloser.isProtectedPackage(it, launcherPkg)
+                }
+            } else {
+                null
+            }
             when (scope) {
                 ExitTargetScope.TOP_SCREEN -> {
-                    AppCloser.goToHomeLauncher(appContext)
                     if (topTask != null) {
+                        AppCloser.goToHomeLauncher(appContext)
                         playtimeTracker.onAppClosed(topTask.packageName)
                         val sharedPkg = bottomTask != null && bottomTask.packageName == topTask.packageName
                         if (sharedPkg) {
-                            SilkPrivilegedClient.closeSingleTask(appContext, topTask.taskId, topTask.packageName)
+                            SilkPrivilegedClient.closeSingleTask(appContext, topTask.taskId, topTask.packageName, protectDisplay0 = false)
                         } else {
                             AppCloser.closeApp(appContext, topTask.packageName)
                         }
+                    } else if (fallbackTopPkg != null) {
+                        playtimeTracker.onAppClosed(fallbackTopPkg)
+                        AppCloser.closeApp(appContext, fallbackTopPkg)
+                    } else {
+                        AppCloser.goToHomeLauncher(appContext)
                     }
                 }
                 ExitTargetScope.BOTTOM_SCREEN -> {
@@ -1125,15 +1138,17 @@ class SilkOverlayWindowManager(
                     }
                 }
                 ExitTargetScope.BOTH_SCREENS -> {
-                    if (secondaryId != null) AppCloser.goToHomeOnDisplay(appContext, secondaryId)
-                    AppCloser.goToHomeLauncher(appContext)
+                    AppCloser.goToHomeBothScreensSync(appContext, secondaryId)
                     if (topTask != null) {
                         playtimeTracker.onAppClosed(topTask.packageName)
-                        SilkPrivilegedClient.closeSingleTask(appContext, topTask.taskId, topTask.packageName)
+                        SilkPrivilegedClient.closeSingleTask(appContext, topTask.taskId, topTask.packageName, protectDisplay0 = false)
+                    } else if (fallbackTopPkg != null) {
+                        playtimeTracker.onAppClosed(fallbackTopPkg)
+                        SilkPrivilegedClient.closePackageAndRemoveTasks(appContext, fallbackTopPkg)
                     }
                     if (bottomTask != null && bottomTask.taskId != topTask?.taskId) {
                         playtimeTracker.onAppClosed(bottomTask.packageName)
-                        SilkPrivilegedClient.closeSingleTask(appContext, bottomTask.taskId, bottomTask.packageName)
+                        SilkPrivilegedClient.closeSingleTask(appContext, bottomTask.taskId, bottomTask.packageName, protectDisplay0 = false)
                     }
                 }
             }
@@ -2727,18 +2742,17 @@ class SilkOverlayWindowManager(
                 }
             }
             ExitTargetScope.BOTH_SCREENS -> {
-                if (secondaryId != null) AppCloser.goToHomeOnDisplay(appContext, secondaryId)
-                AppCloser.goToHomeLauncher(appContext)
                 if (topPkg != null) playtimeTracker.onAppClosed(topPkg)
                 if (bottomTask != null) playtimeTracker.onAppClosed(bottomTask.packageName)
                 mediaExecutor.execute {
+                    AppCloser.goToHomeBothScreensSync(appContext, secondaryId)
                     if (topTask != null) {
-                        SilkPrivilegedClient.closeSingleTask(appContext, topTask.taskId, topTask.packageName)
+                        SilkPrivilegedClient.closeSingleTask(appContext, topTask.taskId, topTask.packageName, protectDisplay0 = false)
                     } else if (topPkg != null) {
                         SilkPrivilegedClient.closePackageAndRemoveTasks(appContext, topPkg)
                     }
                     if (bottomTask != null && bottomTask.taskId != topTask?.taskId) {
-                        SilkPrivilegedClient.closeSingleTask(appContext, bottomTask.taskId, bottomTask.packageName)
+                        SilkPrivilegedClient.closeSingleTask(appContext, bottomTask.taskId, bottomTask.packageName, protectDisplay0 = false)
                     }
                 }
             }
@@ -2786,8 +2800,7 @@ class SilkOverlayWindowManager(
                 if (secondaryId != null) AppCloser.goToHomeOnDisplay(appContext, secondaryId)
             }
             ExitTargetScope.BOTH_SCREENS -> {
-                if (secondaryId != null) AppCloser.goToHomeOnDisplay(appContext, secondaryId)
-                AppCloser.goToHomeLauncher(appContext)
+                AppCloser.goToHomeBothScreens(appContext, secondaryId)
             }
         }
     }

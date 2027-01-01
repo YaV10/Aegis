@@ -25,6 +25,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.lang.reflect.Method
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
 /**
@@ -38,6 +39,7 @@ import kotlin.math.roundToInt
 object SilkPrivilegedHelperMain {
     private const val TAG = "SilkPrivHelper"
     const val DESCRIPTOR = "com.thor.silkoverlay.privileged.ISilkHelper"
+    private val d0GuardGeneration = AtomicLong(0L)
 
     const val TX_PING = IBinder.FIRST_CALL_TRANSACTION
     const val TX_REGISTER_CLIENT = IBinder.FIRST_CALL_TRANSACTION + 1
@@ -360,7 +362,8 @@ object SilkPrivilegedHelperMain {
                     data.enforceInterface(DESCRIPTOR)
                     val taskId = data.readInt()
                     val pkg = data.readString().orEmpty()
-                    val ok = closeSingleTaskInternal(taskId, pkg)
+                    val protectDisplay0 = if (data.dataAvail() > 0) data.readInt() != 0 else true
+                    val ok = closeSingleTaskInternal(taskId, pkg, protectDisplay0)
                     reply?.writeNoException()
                     reply?.writeInt(if (ok) 1 else 0)
                     true
@@ -424,7 +427,8 @@ object SilkPrivilegedHelperMain {
                     data.enforceInterface(DESCRIPTOR)
                     val displayId = data.readInt()
                     val launcherPkg = data.readString().orEmpty()
-                    val ok = goHomeOnDisplayInternal(displayId, launcherPkg)
+                    val protectDisplay0 = if (data.dataAvail() > 0) data.readInt() != 0 else true
+                    val ok = goHomeOnDisplayInternal(displayId, launcherPkg, protectDisplay0)
                     reply?.writeNoException()
                     reply?.writeInt(if (ok) 1 else 0)
                     true
@@ -444,6 +448,7 @@ object SilkPrivilegedHelperMain {
     }
 
     private fun closePackageInternal(packageName: String): Boolean {
+        d0GuardGeneration.incrementAndGet()
         var didSomething = false
         val iatm = getActivityTaskManager()
         val iam = getActivityManager()
@@ -1308,14 +1313,17 @@ object SilkPrivilegedHelperMain {
     }
 
     private fun spawnDisplay0RestoreGuard(topTaskId: Int, launcherPkg: String, reason: String) {
+        val gen = d0GuardGeneration.incrementAndGet()
         Thread({
             val delays = longArrayOf(90L, 140L, 220L)
             for (delayMs in delays) {
+                if (d0GuardGeneration.get() != gen) return@Thread
                 try {
                     Thread.sleep(delayMs)
                 } catch (_: InterruptedException) {
                     return@Thread
                 }
+                if (d0GuardGeneration.get() != gen) return@Thread
                 val iatm = getActivityTaskManager() ?: return@Thread
                 if (isDisplayTopLauncherOrHome(iatm, 0, launcherPkg)) {
                     val stillExists = queryAllRootOrRunningTasks(iatm).any { readTaskId(it) == topTaskId }
@@ -1331,17 +1339,27 @@ object SilkPrivilegedHelperMain {
         }
     }
 
-    private fun closeSingleTaskInternal(taskId: Int, packageName: String): Boolean {
+    private fun closeSingleTaskInternal(
+        taskId: Int,
+        packageName: String,
+        protectDisplay0: Boolean = true
+    ): Boolean {
         val iatm = getActivityTaskManager()
         val iam = getActivityManager()
         var ok = false
         var protectedTopTaskId: Int? = null
         var guardLauncherPkg = "rip.moth.cocoonshell"
 
+        if (!protectDisplay0) {
+            d0GuardGeneration.incrementAndGet()
+        }
+
         if (iatm != null) {
             val targetTask = queryAllRootOrRunningTasks(iatm).firstOrNull { readTaskId(it) == taskId }
             val targetDisplay = targetTask?.let { readTaskInt(it, "displayId", 0).coerceAtLeast(0) } ?: 0
-            if (targetDisplay != 0) {
+            if (targetDisplay == 0) {
+                d0GuardGeneration.incrementAndGet()
+            } else if (protectDisplay0) {
                 guardLauncherPkg = resolveHomePackageFromTasks(iatm)
                 protectedTopTaskId = findTopVisibleUserTaskOnDisplay(
                     iatm = iatm,
@@ -1387,7 +1405,7 @@ object SilkPrivilegedHelperMain {
             }
         }
 
-        if (protectedTopTaskId != null) {
+        if (protectDisplay0 && protectedTopTaskId != null) {
             spawnDisplay0RestoreGuard(protectedTopTaskId, guardLauncherPkg, "closeSingleTask($taskId)")
         }
         return ok
@@ -1718,10 +1736,17 @@ object SilkPrivilegedHelperMain {
         }
     }
 
-    private fun goHomeOnDisplayInternal(displayId: Int, launcherPkg: String): Boolean {
+    private fun goHomeOnDisplayInternal(
+        displayId: Int,
+        launcherPkg: String,
+        protectDisplay0: Boolean = true
+    ): Boolean {
+        if (!protectDisplay0 || displayId == 0) {
+            d0GuardGeneration.incrementAndGet()
+        }
         val iatm = getActivityTaskManager() ?: return false
         val effectiveLauncher = launcherPkg.ifBlank { resolveHomePackageFromTasks(iatm) }
-        val protectedTopTaskId = if (displayId != 0) {
+        val protectedTopTaskId = if (protectDisplay0 && displayId != 0) {
             findTopVisibleUserTaskOnDisplay(iatm, 0, effectiveLauncher)
         } else {
             null

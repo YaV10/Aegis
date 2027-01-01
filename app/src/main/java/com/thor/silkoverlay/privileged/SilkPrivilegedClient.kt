@@ -351,7 +351,12 @@ object SilkPrivilegedClient {
         }
     }
 
-    fun closeSingleTask(context: Context, taskId: Int, packageName: String): Boolean {
+    fun closeSingleTask(
+        context: Context,
+        taskId: Int,
+        packageName: String,
+        protectDisplay0: Boolean = true
+    ): Boolean {
         val binder = awaitBinder(context, timeoutMs = 450L) ?: return false
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
@@ -359,6 +364,7 @@ object SilkPrivilegedClient {
             data.writeInterfaceToken(SilkPrivilegedHelperMain.DESCRIPTOR)
             data.writeInt(taskId)
             data.writeString(packageName)
+            data.writeInt(if (protectDisplay0) 1 else 0)
             binder.transact(SilkPrivilegedHelperMain.TX_CLOSE_SINGLE_TASK, data, reply, 0)
             reply.readException()
             reply.readInt() == 1
@@ -507,7 +513,12 @@ object SilkPrivilegedClient {
         }
     }
 
-    fun goHomeOnDisplay(context: Context, displayId: Int, launcherPkg: String): Boolean {
+    fun goHomeOnDisplay(
+        context: Context,
+        displayId: Int,
+        launcherPkg: String,
+        protectDisplay0: Boolean = true
+    ): Boolean {
         val binder = awaitBinder(context, timeoutMs = 450L) ?: return false
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
@@ -515,6 +526,7 @@ object SilkPrivilegedClient {
             data.writeInterfaceToken(SilkPrivilegedHelperMain.DESCRIPTOR)
             data.writeInt(displayId)
             data.writeString(launcherPkg)
+            data.writeInt(if (protectDisplay0) 1 else 0)
             binder.transact(SilkPrivilegedHelperMain.TX_GO_HOME_ON_DISPLAY, data, reply, 0)
             reply.readException()
             reply.readInt() == 1
